@@ -1,0 +1,220 @@
+\appendix
+
+\section{Traza completa del ejemplo}
+\label{anx:traza}
+Traza sin recortar del ejemplo de la sección~1 (cerebro \texttt{thinking}), seguida de la respuesta completa de \texttt{POST /agent} tal como la devuelve la API.
+
+\caja[orange!10]{Step 1}{\small
+  \textbf{Thought:} Okay, the user wants to know the infusion rate in mL/h for administering 500 mL over 4 hours. Let me think about how to approach this.
+
+  First, the question is straightforward: calculate the volume per hour. The formula is total volume divided by time. So, 500 mL divided by 4 hours. That should give 125 mL/h.
+
+  But wait, I need to make sure I'm using the right tool. The available tools include dose\_\allowbreak{}calculator, which is for calculating doses, but this seems like a simple division. The user isn't asking for a dose calculation but rather a rate. The convert\_\allowbreak{}units tool might not be necessary here since the units are already consistent (mL and hours).
+
+  The dose\_\allowbreak{}calculator requires an expression with arithmetic operations. The expression here would be 500 / 4. The decimals parameter is optional, but since it's a simple division, maybe set it to 0. However, the user might want the answer rounded to a reasonable number of decimal places. But since 500 divided by 4 is exactly 125, no rounding is needed.
+
+  So, I should use the dose\_\allowbreak{}calculator with the expression \textquotedbl 500 / 4\textquotedbl{} and decimals 0. Then, the result would be 125 mL/h. The final answer would be that number.
+
+  I should check if there's a need to use the search\_\allowbreak{}knowledge\_\allowbreak{}base, but since this is a basic calculation, probably not. The answer is direct.\\[4pt]
+  \textbf{Action:} \texttt{dose\_\allowbreak{}calculator}\,\{\texttt{expression}: \texttt{\textquotedbl 500 / 4\textquotedbl}, \texttt{decimals}: \texttt{0}\}\\
+  \textbf{Observation:} \texttt{125.0}}
+
+\caja[orange!10]{Step 2}{\small
+  \textbf{Thought:} \textless think\textgreater{} Thought: The calculation confirms the infusion rate is 125 mL/h. No further action is needed. Action:\\
+  \textbf{Action:} \texttt{final\_\allowbreak{}answer}\,\{\texttt{answer}: \texttt{\textquotedbl La bomba debe ser ajustada a 125 mL/h.\textquotedbl}\}\\
+  \textbf{Observation:} \texttt{null}}
+
+\subsection*{Respuesta JSON de la API}
+\begin{lstlisting}
+{
+    "final_answer": "La bomba debe ser ajustada a 125 mL/h.",
+    "steps": [
+        {
+            "thought": "Okay, the user wants to know the infusion rate in mL/h for administering 500 mL over 4 hours. Let me think about how to approach this.\n\nFirst, the question is straightforward: calculate the volume per hour. The formula is total volume divided by time. So, 500 mL divided by 4 hours. That should give 125 mL/h. \n\nBut wait, I need to make sure I'm using the right tool. The available tools include dose_calculator, which is for calculating doses, but this seems like a simple division. The user isn't asking for a dose calculation but rather a rate. The convert_units tool might not be necessary here since the units are already consistent (mL and hours). \n\nThe dose_calculator requires an expression with arithmetic operations. The expression here would be 500 / 4. The decimals parameter is optional, but since it's a simple division, maybe set it to 0. However, the user might want the answer rounded to a reasonable number of decimal places. But since 500 divided by 4 is exactly 125, no rounding is needed. \n\nSo, I should use the dose_calculator with the expression \"500 / 4\" and decimals 0. Then, the result would be 125 mL/h. The final answer would be that number. \n\nI should check if there's a need to use the search_knowledge_base, but since this is a basic calculation, probably not. The answer is direct.",
+            "action": {
+                "name": "dose_calculator",
+                "arguments": {
+                    "expression": "500 / 4",
+                    "decimals": 0
+                }
+            },
+            "observation": "125.0"
+        },
+        {
+            "thought": "<think>\nThought: The calculation confirms the infusion rate is 125 mL/h. No further action is needed.  \nAction:",
+            "action": {
+                "name": "final_answer",
+                "arguments": {
+                    "answer": "La bomba debe ser ajustada a 125 mL/h."
+                }
+            },
+            "observation": null
+        }
+    ],
+    "n_steps": 2,
+    "succeeded": true,
+    "model": "Qwen/Qwen3-1.7B",
+    "tokens_used": 4512
+}
+\end{lstlisting}
+
+\section{Curvas de entrenamiento de GRPO}
+\label{anx:curvas}
+Curvas completas de las tres configuraciones de GRPO, comentadas en la sección~\ref{sec:fase1}. La Figura~\ref{fig:grpo8full} es la completa de la que se extraen los dos paneles de la Figura~\ref{fig:grpo8}, y la Figura~\ref{fig:grpokl} incluye además la divergencia KL con la política de referencia.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{final_rlm_lora_sin_kl.png}
+    \caption{GRPO sin penalización KL y 8 generaciones por problema.}
+    \label{fig:grpo8full}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{final_rlm_lora_kl_04.png}
+    \caption{GRPO con penalización KL ($\beta = 0{,}04$) y 8 generaciones por problema.}
+    \label{fig:grpokl}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{final_rlm_lora_sin_kl_group_4.png}
+    \caption{GRPO sin penalización KL y 4 generaciones por problema.}
+    \label{fig:grpo4}
+\end{figure}
+
+\section{Conjunto dorado RAG: tipos de pregunta}
+\label{anx:gold}
+Las 50 preguntas del conjunto dorado de la sección~\ref{sec:fase3} por tipo, con los resultados del híbrido y los fallos de cada tipo.
+
+\begin{table}[H]
+    \centering
+    \caption{Conjunto dorado por tipo de pregunta con el híbrido ($\lambda = 0{,}4$, chunking recursivo).}
+    \label{tab:categorias}
+    \small
+    \begin{tabular}{lrrr}
+        \toprule
+        Tipo de pregunta & Preguntas & Recall@5 / MRR & Fallos \\
+        \midrule
+        Un medicamento, una sección     & 15 & 0,571 / 0,524 & 6 \\
+        Un medicamento, varias secciones & 8 & 0,521 / 0,812 & 1 \\
+        Varios medicamentos             & 8 & 0,583 / 0,463 & 2 \\
+        Inversas (síntoma a fármaco)    & 8 & 1,000 / 1,000 & 0 \\
+        Lenguaje coloquial              & 5 & 0,250 / 0,250 & 3 \\
+        Premisa dudosa                  & 3 & 0,667 / 0,700 & 1 \\
+        Cálculo                         & 3 & 1,000 / 0,567 & 0 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+
+\input{secciones/anexo_tools_agente}
+
+\section{Repositorio y API}
+\begin{itemize}
+    \item \textbf{Repositorio:} \url{https://github.com/isamorell/dgm-arca.git}
+    \item \textbf{API durante la corrección} (expuesta con \texttt{ngrok http 8000}):\\
+    \url{https://family-prodigy-gibberish.ngrok-free.dev}
+    \item \textbf{API en local:} \texttt{http://localhost:8000}, con la documentación de los endpoints en \texttt{/docs}.
+\end{itemize}
+
+\section{Comandos de reproducción}
+Los comandos están sacados de \texttt{EXPERIMENTS.md} (Anexo~\ref{anx:experiments}), donde se explica cada uno. Se ejecutan desde la raíz del repositorio. La API se arranca con \texttt{uv run uvicorn api.app:app --port 8000}.
+
+\subsection*{Fase 1: razonamiento}
+\begin{lstlisting}
+# Dataset (train, test sin solapamiento con train, y OOD)
+uv run python -m rlm.generate_problems --n 800 --split train --out rlm/data/train.jsonl
+uv run python -m rlm.generate_problems --n 200 --split test  --out rlm/data/test.jsonl --avoid rlm/data/train.jsonl
+uv run python -m rlm.generate_problems --n 100 --split ood   --out rlm/data/test_ood.jsonl
+
+# Destilación y SFT
+uv run python -m rlm.distill --data rlm/data/train.jsonl --samples 4 \
+  --batch-size 2 --max-new-tokens 1200 \
+  --raw-output outputs/distill/raw.jsonl --output rlm/data/sft_traces.jsonl
+uv run python -m rlm.train_sft --data rlm/data/sft_traces.jsonl --output rlm/weights/sft_lora
+
+# GRPO: sin KL, con KL (beta 0.04) y con 4 generaciones
+uv run python -m rlm.train_grpo --data rlm/data/train.jsonl --init-adapter rlm/weights/sft_lora
+uv run python -m rlm.train_grpo --data rlm/data/train.jsonl --init-adapter rlm/weights/sft_lora --beta 0.04
+uv run python -m rlm.train_grpo --data rlm/data/train.jsonl --init-adapter rlm/weights/sft_lora --num-generations 4
+
+# Evaluación en test y análisis de los resultados
+uv run python -m rlm.evaluate --data rlm/data/test.jsonl --adapters base=none sft=rlm/weights/sft_lora grpo_sin_kl=rlm/weights/final_rlm_lora_sin_kl grpo=rlm/weights/final_rlm_lora_04
+uv run python -m rlm.evaluate --data rlm/data/test.jsonl --adapters grpo_group_4=rlm/weights/final_rlm_lora_sin_kl_group_4
+uv run python -m rlm.analyze_eval
+
+# Curvas de entrenamiento (ejemplo: 4 generaciones)
+uv run python -m rlm.plot_curves rlm/weights/final_rlm_lora --output reports/rlm/final_rlm_lora_sin_kl_group_4/curves_grpo
+
+# Fuera de distribución
+uv run python -m rlm.evaluate --data rlm/data/test_ood.jsonl \
+  --adapters sft=rlm/weights/sft_lora grpo_sin_kl=rlm/weights/final_rlm_lora_sin_kl \
+  --out reports/phase1_eval_ood.json --history reports/phase1_pass1_ood.png
+uv run python -m rlm.compare_ood --rescore --models sft grpo_sin_kl
+\end{lstlisting}
+
+\subsection*{Fase 2: herramientas}
+\begin{lstlisting}
+uv run python -m pytest tests/test_tool_registry.py -v
+
+# Banco de herramientas: Qwen3-0.6B y Qwen3-1.7B
+uv run python -m tool_use.evaluate --model-id Qwen/Qwen3-0.6B --out reports/phase2_eval_qwen3-0.6b.json
+uv run python -m tool_use.evaluate --model-id Qwen/Qwen3-1.7B --out reports/phase2_eval_qwen3-1.7b.json
+
+# Con nuestro modelo (GRPO sin KL y SFT)
+uv run python -m tool_use.evaluate --adapter rlm/weights/final_rlm_lora_sin_kl --thinking \
+  --no-tools-prompt phase1 --out reports/phase2_eval_qwen3-0.6b_grpo.json
+uv run python -m tool_use.evaluate --adapter raquelfes11/dgm-arca-sft-lora --thinking \
+  --no-tools-prompt phase1 --out reports/phase2_eval_qwen3-0.6b_sft.json
+
+# Descripciones sin ejemplos
+uv run python -m tool_use.evaluate --conditions tools \
+  --out reports/phase2_eval_qwen3-0.6b_desc.json
+uv run python -m tool_use.evaluate --conditions tools --adapter raquelfes11/dgm-arca-sft-lora \
+  --thinking --no-tools-prompt phase1 --out reports/phase2_eval_qwen3-0.6b_sft_desc.json
+\end{lstlisting}
+
+\subsection*{Fase 3: conocimiento}
+\begin{lstlisting}
+# Umbral del chunking semantico
+uv run python -m rag.chunking --doc ceftriaxona --sweep 0.15 0.2 0.25 0.3 0.4 0.5 0.6 0.7 0.75 0.8 0.85 --threshold 0.75 --out reports/rag/chunking_distances.png
+uv run python -m rag.evaluate --gold rag/gold/gold.jsonl --k 5 --thresholds 0.5 0.6 0.65 0.7 0.75 0.8 0.85 0.9 --out reports/phase3_threshold_sweep.json
+
+# Chunkings, retrievers y barrido de lambda
+uv run python -m rag.evaluate --gold rag/gold/gold.jsonl --k 5 --out reports/phase3_eval.json
+
+# Instruccion de la consulta en los embeddings
+uv run python -m rag.evaluate --gold rag/gold/gold.jsonl --k 5 --lam 0.4 --instruction-sweep
+
+# Citas de cuatro generadores
+ARCA_RLM_BASE_MODEL=Qwen/Qwen3-0.6B uv run python -m rag.compare_generators --tag qwen3-0.6b-base
+ARCA_RLM_BASE_MODEL=Qwen/Qwen3-0.6B ARCA_RLM_ADAPTER=rlm/weights/final_rlm_lora_sin_kl \
+  uv run python -m rag.compare_generators --tag qwen3-0.6b-rlm
+ARCA_RLM_BASE_MODEL=Qwen/Qwen3-1.7B uv run python -m rag.compare_generators --tag qwen3-1.7b
+ARCA_RLM_BASE_MODEL=Qwen/Qwen3-4B   uv run python -m rag.compare_generators --tag qwen3-4b
+\end{lstlisting}
+
+\subsection*{Fase 4: agente}
+\begin{lstlisting}
+uv run pytest tests/test_react_agent.py
+uv run python -m agent.measure_latency
+uv run python -m agent.measure_context_size
+uv run python -m agent.validate_bench
+
+# Evaluación de los tres cerebros en el banco de tareas
+export ARCA_RLM_ADAPTER=rlm/weights/final_rlm_lora_sin_kl
+export ARCA_RLM_ADAPTER_REPO=isamorell/dgm-arca-rlm-lora-sin-kl
+uv run python -m agent.evaluate --bench agent/bench/tasks.jsonl --brains base rlm thinking
+uv run python -m agent.analyze_eval --markdown reports/phase4_analysis.md
+
+# Agente de código (smolagents CodeAgent) y comparación con el agente JSON
+uv run python -m agent.code_agent --brains thinking base
+uv run python -m agent.compare_agents --markdown reports/phase4_json_vs_code.md
+\end{lstlisting}
+
+\section{EXPERIMENTS.md}
+\label{anx:experiments}
+Copia íntegra del cuaderno de experimentos \texttt{EXPERIMENTS.md} del repositorio.
+
+\input{secciones/experiments_md}

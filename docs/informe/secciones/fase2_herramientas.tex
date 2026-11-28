@@ -1,0 +1,34 @@
+\section{Fase 2: herramientas}
+\label{sec:fase2}
+\subsection{Herramientas y llamadas}
+Dejamos cuatro herramientas en \texttt{tool\_\allowbreak{}use/tools.py}, tras descartar PubChem y openFDA (motivos en la arquitectura). \texttt{search\_\allowbreak{}medication\_\allowbreak{}cima} devuelve las presentaciones comercializadas de un principio activo para completar los datos que falten en el enunciado; no filtra por forma ni por vía y su campo \texttt{dose} no es la concentración (Anexo~\ref{anx:tools}). \texttt{convert\_\allowbreak{}units} cambia entre unidades de la misma magnitud con Pint y rechaza las demás, porque en la fase~1 el modelo llegó a convertir g a mL. \texttt{dose\_\allowbreak{}calculator} hace la aritmética de forma exacta (\texttt{Fraction} y redondeo half-up, como el verificador de la fase~1) y la añadimos porque 4 de los 5 fallos que analizamos en la fase~1 eran aritméticos: el modelo planteaba bien la operación y daba mal el resultado (490\,/\,11,75 como 41,2 en lugar de 41,7). \texttt{create\_\allowbreak{}preparation\_\allowbreak{}sheet} genera un PDF con los pasos del cálculo y exige confirmación.
+
+Un \texttt{SYSTEM\_\allowbreak{}PROMPT} fija el formato de la llamada (un bloque \texttt{<tool\_\allowbreak{}call>}) y lista las herramientas; cada llamada se valida con Pydantic antes de ejecutarse, los errores vuelven al modelo como observación y el bucle tiene un máximo de turnos (5 en el banco). Los tests sin red encontraron cuatro errores reales de \texttt{tools.py} (Anexo~\ref{anx:tools}).
+
+\subsection{Banco de pruebas y resultados}
+Construimos un banco de 30 casos en español, escrito a mano antes de ejecutar y sin tocarlo tras ver resultados: 6 consultas a CIMA, 5 conversiones, 7 cálculos, 3 hojas, 3 encadenados y 6 casos sin herramienta. Medimos la selección (la primera llamada es la esperada), los argumentos (por su significado, con una cifra estricta y otra sin los opcionales que el caso no fija) y la respuesta final, puntuable solo en los 15 casos numéricos, con y sin herramientas. Una tolerancia del 0,5\,\% daba por buenas 41,75 y 41,76 para un 41,7, y la bajamos a $10^{-4}$.
+
+\begin{table}[H]
+    \centering
+    \caption{Banco de herramientas (30 casos, una ejecución voraz por modelo). Detalle por categoría y por caso en el Anexo~\ref{anx:tools}.}
+    \label{tab:tools}
+    \small
+    \begin{tabular}{lrrrr}
+        \toprule
+        & Qwen3-0.6B & Qwen3-1.7B & 0.6B + SFT & 0.6B + GRPO \\
+        \midrule
+        Selección de herramienta        & 73,3\,\% & \textbf{96,7\,\%} & 60,0\,\% & 56,7\,\% \\
+        Argumentos (sin opcionales)     & 70,0\,\% & \textbf{86,7\,\%} & 50,0\,\% & 50,0\,\% \\
+        Llamadas omitidas (de 24)       & 2        & \textbf{0}        & 11       & 10 \\
+        Encadenados completos (de 3)    & 0        & 0                 & 0        & 1 \\
+        Resp. final con herramientas (de 15) & 6 & 9 & 11 & 10 \\
+        Resp. final sin herramientas (de 15) & 5 & 11 & \textbf{12} & \textbf{12} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Con los Qwen3 tal cual (Tabla~\ref{tab:tools}) ningún modelo completa los 3 encadenados, y el 1.7B acierta 9 de 15 respuestas con herramientas y 11 sin ellas, así que no las mejoran (los intervalos se solapan). El 0.6B confunde \texttt{convert\_\allowbreak{}units} con la calculadora en los 6 cálculos que falla; el 1.7B sí la llama, pero plantea mal la expresión y, tras un error de herramienta, nunca prueba otra. La hipótesis de la fase~1, que con una calculadora desaparecerían los errores aritméticos, se cumple a medias: si el modelo la usa el número es exacto, pero los errores que quedan son de planteamiento.
+
+El profesor nos indicó que el modelo del agente debe ser el nuestro, así que repetimos el banco con el SFT y el GRPO sin KL, anticipando que la respuesta final mejoraría y el uso de herramientas empeoraría, porque el adaptador nunca vio una llamada. Sin herramientas aciertan 12 de 15 frente a 5 del Qwen3-0.6B ($p=0{,}016$), pero la selección baja al 60,0\,\% (SFT) y al 56,7\,\% (GRPO), las llamadas omitidas pasan del 8\,\% al 42--46\,\% y ninguno llama a \texttt{dose\_\allowbreak{}calculator} en los 7 cálculos, aunque aciertan 6: se entrenaron para razonar la aritmética, no para delegarla. Además, \texttt{convert\_\allowbreak{}units} falla casi siempre en la validación, dejan el \texttt{<think>} sin cerrar en 5 de 30 respuestas, no se distinguen entre sí y, lo más serio, en c06 dan la presentación del omeprazol sin consultar CIMA. Cambian a la vez el adaptador y el modo de razonamiento, así que no se separan.
+
+Dos intervenciones sobre los textos tampoco mejoraron el uso de herramientas: quitar de las descripciones los ejemplos que coincidían con casos del banco (selección del 0.6B de 73,3\,\% a 76,7\,\% y del SFT de 60,0\,\% a 56,7\,\%) y añadir al prompt una frase que pide seguir llamando herramientas hasta resolver la petición (0 de 3 encadenados con el 0.6B y con el SFT). El fallo está en el modelo, que no sabe qué herramienta toca después porque no se entrenó para llamarlas, y por eso proponemos entrenar con trazas de llamadas. Cada configuración se ejecutó una vez y solo 15 casos son numéricos, así que las diferencias no son significativas salvo la indicada.
