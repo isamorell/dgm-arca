@@ -1,0 +1,210 @@
+\section{Herramientas: detalle de las pruebas}
+\label{anx:tools}
+Detalle de la sección~\ref{sec:fase2}. Los comandos para reproducirlo están en el anexo de comandos y el cuaderno completo, en el Anexo~\ref{anx:experiments}.
+
+\subsection*{Las cuatro herramientas en detalle}
+Partimos de la propuesta (CIMA y PubChem para consultar, Pint para calcular y una hoja en PDF como acción) y dejamos cuatro herramientas en \texttt{tool\_\allowbreak{}use/tools.py}. Quitamos también del registro las herramientas de ejemplo \texttt{get\_\allowbreak{}weather} y \texttt{calculator}, esta última porque se solapaba con \texttt{dose\_\allowbreak{}calculator} y habría confundido la selección. \texttt{search\_\allowbreak{}medication\_\allowbreak{}cima} devuelve las presentaciones comercializadas de un principio activo (nombre, dosis, forma y vías), para que el modelo complete los datos que falten en el enunciado de un estudiante. \texttt{convert\_\allowbreak{}units} cambia entre unidades de la misma magnitud (p.\,ej., µg a mg) con Pint y rechaza las conversiones entre magnitudes distintas, porque en el análisis de la fase~1 el modelo llegó a convertir g a mL asumiendo una relación que no existía; se solapa un poco con la calculadora. \texttt{dose\_\allowbreak{}calculator} hace la aritmética con \texttt{Fraction} y redondeo half-up (el \texttt{round} de Python redondea half-even y daría discrepancias con el verificador) y acepta solo números y \texttt{+ - * / **} con exponente entero y menor o igual que 10; rechaza la división entre cero y cualquier otra sintaxis. De los 5 fallos de la fase~1 que leímos completos, 4 eran de este tipo (490\,/\,11,75 dado como 41,2 en lugar de 41,7; 40\,200\,/\,495 como 81,666 en lugar de 81,21; 370\,/\,2,75 con un valor distinto cada vez hasta agotar los 1024 tokens) y el otro era un error conceptual de unidades. \texttt{create\_\allowbreak{}preparation\_\allowbreak{}sheet} genera un PDF con el medicamento, la concentración, la dosis, el volumen o la velocidad y los pasos del cálculo; la pensamos para hacer persistentes las resoluciones, porque el modelo es estocástico y los chats no se guardan, y exige confirmación del usuario porque escribe un archivo. Para que el modelo las use, un \texttt{SYSTEM\_\allowbreak{}PROMPT} fija el formato de la llamada y lista las herramientas con sus descripciones y argumentos (la docstring completa, con \texttt{Args:}, pasa a la descripción); las llamadas se validan con Pydantic contra su esquema antes de ejecutarse, y el bucle identifica cuándo hay una llamada y cuándo una respuesta final, y fija un máximo de turnos (5 en el banco) para evitar ciclos de llamadas.
+
+\subsection*{Pruebas sin red y prueba contra CIMA}
+Ampliamos \texttt{tests/test\_tool\_registry.py} con tests de las definiciones que ve el modelo (nombre, descripción, argumentos obligatorios y tipos) y de la ejecución a través del registro (llamadas válidas, argumentos inválidos, errores como observaciones y el PDF), con CIMA simulada. La primera ejecución dio fallos y varios eran errores reales de \texttt{tools.py}: \texttt{convert\_\allowbreak{}units} tenía mal la firma (el esquema no declaraba el argumento como número y la función fallaba con \texttt{NameError}), faltaba la constante \texttt{SHEETS\_\allowbreak{}DIR} de la hoja, \texttt{requires\_\allowbreak{}confirmation} no se puede pasar a \texttt{register} sino al decorador (nuestro \texttt{default\_\allowbreak{}registry()} tenía el error) y Pint lanza un \texttt{DimensionalityError} al convertir mg a mL que no es un \texttt{ValueError}, así que lo capturamos para devolver un mensaje claro. Aprendimos también que la docstring completa, con \texttt{Args:}, pasa a la descripción de la herramienta y que los errores llegan al modelo como \texttt{TipoDeError: mensaje}.
+
+La API real, probada a mano con cuatro consultas, funciona desde el DGX: \texttt{furosemida} devuelve 5 presentaciones en 326\,ms (cada línea con nombre, \texttt{dose}, forma farmacéutica, vías y número de registro) y un nombre inexistente (\texttt{xyzabc}) devuelve un \texttt{ValueError} que el modelo puede leer. Las dos limitaciones de la sección~\ref{sec:fase2} salieron de aquí: con \texttt{paracetamol} y 10 resultados las 10 presentaciones son orales y ordenadas alfabéticamente (CIMA no filtra por forma ni vía y solo miramos la primera página), y \texttt{dose} no es la concentración (en \texttt{FUROSEMIDA PHYSAN 20mg/2ml} dice solo \texttt{20 mg}, y los 10\,mg/mL solo aparecen en el nombre). No modificamos la herramienta, pero incluimos en el banco un caso con paracetamol intravenoso (c05) para medir si pesa en la práctica. Soluciones posibles, sin implementar: un argumento \texttt{form} que filtre recorriendo varias páginas y una docstring que explique qué es \texttt{dose}.
+
+\subsection*{Composición del banco y resultados por categoría}
+\begin{table}[H]
+    \centering
+    \caption{Composición del banco de 30 casos y herramienta esperada.}
+    \label{tab:banco_tools}
+    \small
+    \begin{tabularx}{\textwidth}{lrX}
+        \toprule
+        Tipo & Casos & Qué se espera \\
+        \midrule
+        Consulta CIMA        & 6 & \texttt{search\_\allowbreak{}medication\_\allowbreak{}cima} (uno con paracetamol IV) \\
+        Conversión           & 5 & \texttt{convert\_\allowbreak{}units} \\
+        Cálculo de dosis     & 7 & \texttt{dose\_\allowbreak{}calculator} \\
+        Hoja PDF             & 3 & \texttt{create\_\allowbreak{}preparation\_\allowbreak{}sheet} \\
+        Encadenados          & 3 & varias herramientas en orden (CIMA y cálculo, conversión y cálculo, cálculo y hoja) \\
+        Sin herramienta      & 6 & ninguna (teoría, saludo, un fármaco mencionado sin pedir datos de CIMA) \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Selección de herramienta / argumentos (cifra estricta) por categoría, en número de casos.}
+    \label{tab:cat_tools}
+    \small
+    \begin{tabular}{lrrrr}
+        \toprule
+        Categoría & Qwen3-0.6B & Qwen3-1.7B & 0.6B + SFT & 0.6B + GRPO \\
+        \midrule
+        CIMA (6)            & 6 / 5 & 6 / 2 & 5 / 5 & 5 / 4 \\
+        Conversión (5)      & 3 / 2 & 5 / 5 & 3 / 1 & 2 / 1 \\
+        Cálculo (7)         & 1 / 1 & 6 / 3 & 0 / 0 & 0 / 0 \\
+        Hoja PDF (3)        & 3 / 3 & 3 / 3 & 3 / 3 & 3 / 3 \\
+        Encadenados (3)     & 3 / 2 & 3 / 2 & 1 / 0 & 1 / 0 \\
+        Sin herramienta (6) & 6 / 6 & 6 / 6 & 6 / 6 & 6 / 6 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+En la fila de CIMA la cifra estricta del 1.7B baja a 2 de 6 aunque las 6 llamadas son razonables, porque elige un \texttt{max\_\allowbreak{}results} distinto cada vez (10, 5, 3, 1). Por categoría, las herramientas ayudan en conversión (0.6B: 4 de 5 casos con ellas frente a 2 de 5 sin ellas; 1.7B: 5 frente a 4) y perjudican en cálculo (0.6B: 1 de 7 frente a 3 de 7; 1.7B: 3 frente a 5). Caso a caso, el 1.7B gana con herramientas en 2 casos (c11 y c18, donde la calculadora da 41,7 y sin ella 41,76) y pierde en 4 (c13, c14, c17 y c24); un test de signos da $p=0{,}69$ para el 1.7B y $p=1{,}0$ para el 0.6B, así que no hay evidencia de efecto.
+
+\subsection*{Dónde falla el modelo, con casos}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Confunde \texttt{convert\_\allowbreak{}units} con \texttt{dose\_\allowbreak{}calculator}.} El 0.6B usa \texttt{convert\_\allowbreak{}units} en los 6 casos de cálculo que falla (c13 a c18) con argumentos sin sentido (\texttt{value: "1000 mg"}, \texttt{mg} a \texttt{mL}, \texttt{500 L} a \texttt{mL}). El 1.7B lo evita casi siempre (6 de 7), pero lo repite en c15 (\texttt{mL} a \texttt{mL/h}) y en el segundo paso de c23. Una hipótesis, sin comprobar, es que la descripción de \texttt{convert\_\allowbreak{}units} dice expresamente que no convierte mg a mL y atrae al modelo hacia ese error.
+    \item \textbf{El error está en plantear la expresión.} El 1.7B multiplica en vez de dividir (c14, \texttt{0.5 * 12 * 2.5}), olvida pasar a minutos (c16, \texttt{500 / 8}) o no multiplica por los mL de la ampolla (c17, \texttt{40 / 20}). En c13 la herramienta devuelve \texttt{100.0} y el modelo contesta <<1000 mL>>. Hipótesis, sin comprobar: con el razonamiento desactivado escribe la expresión en el primer token, sin el razonamiento paso a paso con el que acierta cuando responde solo.
+    \item \textbf{Tras un error de herramienta nunca prueba otra.} De 6 llamadas con error (4 del 0.6B y 2 del 1.7B), ninguna va seguida de una llamada correcta. El 1.7B se recupera calculando él mismo (c15 y c23); el 0.6B se rinde (c13, c14, c17), calcula mal solo (c18) o da por buena una salida absurda: 500\,000 mL/h en c15 y c16.
+    \item \textbf{CIMA: elige bien y lee regular.} Con paracetamol IV (c05) el 0.6B responde que la presentación intravenosa es un comprimido efervescente; el 1.7B nota que son orales. En c22 ambos piden \texttt{max\_\allowbreak{}results: 1}, reciben una sola presentación oral de furosemida y nunca llegan a calcular.
+    \item \textbf{Ningún encadenado se completa con los Qwen3.} c22 se para tras CIMA; en c23 el 0.6B llama a CIMA en vez de a la calculadora y el 1.7B repite \texttt{convert\_\allowbreak{}units}; en c24 el 0.6B se para tras el primer cálculo y el 1.7B se salta el cálculo del volumen y se inventa <<500 mg, 10 mL>> (esperado 12,5 mL).
+\end{itemize}
+
+\subsection*{Nuestro modelo con herramientas: más detalle}
+\begin{table}[H]
+    \centering
+    \caption{Comparaciones caso a caso en los 15 casos con respuesta numérica (test de signos exacto, bilateral). $+$ son casos que acierta el primero y no el segundo.}
+    \label{tab:signos}
+    \small
+    \begin{tabular}{lrrr}
+        \toprule
+        Comparación & $+$ & $-$ & $p$ \\
+        \midrule
+        SFT sin herramientas frente a Qwen3-0.6B sin herramientas  & 7 & 0 & 0,016 \\
+        GRPO sin herramientas frente a Qwen3-0.6B sin herramientas & 7 & 0 & 0,016 \\
+        SFT con herramientas frente a Qwen3-0.6B con herramientas  & 6 & 1 & 0,125 \\
+        GRPO con herramientas frente a Qwen3-0.6B con herramientas & 5 & 1 & 0,219 \\
+        SFT con herramientas frente a Qwen3-1.7B con herramientas  & 5 & 3 & 0,727 \\
+        GRPO con herramientas frente a Qwen3-1.7B con herramientas & 5 & 4 & 1,0 \\
+        GRPO frente a SFT, sin herramientas                        & 0 & 0 & 1,0 \\
+        GRPO frente a SFT, con herramientas                        & 0 & 1 & 1,0 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Con los dos adaptadores los 7 casos que mejoran sin herramientas son los mismos (c08, c10, c12, c16, c17, c23 y c24) y ninguno empeora. Frente al 1.7B la respuesta final sin herramientas es 12 frente a 11 (un caso, c16), y con herramientas el 0.6B + SFT queda al nivel del 1.7B (11 frente a 9, no significativo) por otro camino: sin usarlas bien, mientras que el 1.7B las elige casi siempre. El SFT y el GRPO aciertan exactamente los mismos 12 casos sin herramientas y con herramientas solo difieren en c23; en la fase~1 el GRPO sin KL superaba al SFT (89,5\,\% frente a 80,5\,\% en test), pero este banco no los distingue, así que el comportamiento con herramientas viene ya del SFT o del formato. Los fallos de \texttt{convert\_\allowbreak{}units} en la validación tienen tres causas: valor con la unidad pegada (\texttt{"6 mg"}, \texttt{"100 mL/h"}), coma decimal (\texttt{"0,5"}) y unidad troceada (c10, de \texttt{h} a \texttt{min} en lugar de \texttt{mL/h} a \texttt{mL/min}; c11, de \texttt{mg} a \texttt{mg/lb}, perdiendo el \texttt{/kg}); después no repiten la llamada corregida, calculan ellos mismos, y en c10 el GRPO ignora el resultado de la herramienta (6000) y contesta 1,7 (esperado 1,67). Los \texttt{<think>} sin cerrar son c01, c02, c10, c20 y c23 en el GRPO y c03, c10, c11, c18 y c21 en el SFT; contando c23 como acierto, el GRPO con herramientas tendría 11 de 15, igual que el SFT, así que la diferencia entre 12 sin herramientas y 10 u 11 con ellas se explica sobre todo por el formato y no por las herramientas. No cambiamos la puntuación, porque el banco está congelado. En c05 el GRPO presenta un comprimido oral como <<presentación intravenosa>> (el SFT contesta bien que no hay). Todavía no hemos activado el modelo entrenado en el endpoint \texttt{/tools}, que sirve Qwen3-0.6B sin adaptador, porque con el adaptador baja la selección y qué modelo servir es una decisión del equipo.
+
+\begin{table}[H]
+    \centering
+    \caption{Intervenciones sobre los textos que ve el modelo (solo con herramientas, 30 casos). Ejemplos: descripciones sin ejemplos. Frase: una frase en el prompt para los encadenados.}
+    \label{tab:intervenciones}
+    \small
+    \begin{tabular}{lrrrrrr}
+        \toprule
+        & \multicolumn{3}{c}{Qwen3-0.6B} & \multicolumn{3}{c}{0.6B + SFT} \\
+        \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+        & original & ejemplos & frase & original & ejemplos & frase \\
+        \midrule
+        Selección (de 30)           & 22 & 23 & 24 & 18 & 17 & 19 \\
+        Argumentos, estricto        & 19 & 20 & 21 & 15 & 16 & 16 \\
+        Respuesta final (de 15)     & 6  & 6  & 5  & 11 & 11 & 11 \\
+        Encadenados completos (de 3) & 0 & --  & 0  & 0  & --  & 0 \\
+        Llamadas totales            & 23 & 31 & 31 & 15 & 18 & 17 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Quitar los ejemplos tampoco confirma la hipótesis del texto pegado al número (los valores con unidad pasan de 2 a 1 con el 0.6B y se mantienen con el SFT) y con el 0.6B base empeora un aspecto: las llamadas erróneas a \texttt{convert\_\allowbreak{}units} pasan de 4 a 13 (en c17 repite 5 veces la misma llamada fallida). El único efecto visible es que en c23 el SFT ya no llama a la hoja sin que se la pidan, lo que encaja con que el ejemplo de la descripción (\texttt{1050 mg}) se estuviera filtrando. Con la frase para los encadenados, las llamadas del 0.6B pasan de 23 a 31 y las erróneas de 4 a 9 (en c14 repite 4 veces la misma llamada fallida); lo que sube (c08 y c09, conversiones sencillas) no tiene que ver con encadenar, y en los encadenados el 0.6B sigue parándose tras CIMA (c22), repitiendo \texttt{convert\_\allowbreak{}units} (c23) o llamando a la hoja sin dar el número (c24), mientras que el SFT razona que va a usar la herramienta y termina sin cerrar el \texttt{</think>} (c22 y c24).
+
+\section{Agente: detalle de las evaluaciones}
+\label{anx:agente}
+Detalle de la sección~\ref{sec:fase4}. Una ejecución por tarea y cerebro y sin repeticiones, con el agente tal como estaba en cada momento. Resultados completos en \texttt{reports/phase4\_eval.json} y \texttt{reports/phase4\_analysis.md}.
+
+\subsection*{El bucle: guardarraíles en detalle}
+\textbf{Formato.} Si falta el cierre \texttt{</tool\_\allowbreak{}call>} se añade automáticamente, y la generación se detiene con \texttt{stop\_\allowbreak{}strings=["</tool\_\allowbreak{}call>"]} para evitar que el agente escriba un \texttt{Observation:} inventado. Si en una iteración no hay ninguna llamada válida se avisa al agente y se reintenta en la siguiente; si la segunda seguida tampoco lo es, se corta con \texttt{succeeded=False}. Como último recurso se acepta \texttt{Action: nombre}, aunque sabemos que no es la forma correcta de llamar a una herramienta. Un \texttt{final\_\allowbreak{}answer} con \texttt{answer} vacío o en blanco no se toma como respuesta: la primera vez se avisa y reintenta, y si se repite el agente termina con \texttt{succeeded=False}. \textbf{Bucles.} El máximo es de 3 llamadas idénticas: a la segunda se avisa al modelo y a la tercera se corta la ejecución indicando que se ha detectado un bucle. \textbf{Tiempo.} Medimos las latencias de las herramientas y fijamos un timeout de 30\,s: las llamadas normales tardan como mucho 1,1\,s, la primera búsqueda en la base de conocimiento (que construye el retriever) unos 12\,s, así que ninguna llamada sana debería cortarse y una colgada se detecta en medio minuto. Lo que no cubre es construir el índice desde cero (unos 104\,s), que es un evento de despliegue. \textbf{Confirmación.} Aunque \texttt{create\_\allowbreak{}preparation\_\allowbreak{}sheet} está definida con \texttt{requires\_\allowbreak{}confirmation}, la bloqueamos siempre, porque en una llamada a la API no hay nadie que pueda confirmarla; en las primeras ejecuciones con modelos reales ningún cerebro intentó usarla, pero en el banco \texttt{thinking} la llama sin que se le pida en t08, t10 y t14 y \texttt{base} en t23 (que sí la pide). \textbf{Memoria.} Como la memoria del agente se puede llenar y para evitar que pierda lo que queda fuera de su ventana de contexto, mantuvimos el presupuesto de 6000 tokens. Si se supera, se resume lo antiguo con el propio cerebro, pero nunca se resume ni la tarea (\texttt{pin\_\allowbreak{}first}) ni los 6 últimos mensajes, y antes de resumir los resultados de las herramientas se recortan a 1500 caracteres. Lo que llena la memoria son los pasajes del RAG (unos 1100 tokens por búsqueda con \texttt{top\_\allowbreak{}k = 5}, frente a los 1700 del prompt de sistema). Los resúmenes que revisamos a mano tenían errores (por ejemplo, atribuían a la cefotaxima datos de la ceftriaxona), así que no hemos medido si comprimir mejora los resultados.
+
+\subsection*{El banco de tareas en detalle}
+Las 25 tareas están en \texttt{agent/bench/tasks.jsonl}: 20 principales, cada una con al menos dos herramientas distintas, y 5 de borde que no entran en la tasa de éxito. Las principales son de cinco tipos: cálculo a partir de una ficha, cálculo con cambio de unidades o elección de un valor de un rango, concentración sacada de CIMA en vivo, combinación de dos fichas y tres o cuatro cálculos seguidos. Las de borde son un medicamento que no está en el corpus, una hoja PDF que el agente bloquea por pedir confirmación, una conversión imposible sin la concentración y un medicamento que no existe en CIMA. El dato clínico de cada tarea sale de una ficha del corpus (13 de las 47) y se guarda como pasaje literal en \texttt{evidence}; los pesos, las concentraciones y la pregunta son inventados, y la aritmética de cada valor esperado queda en \texttt{answer\_\allowbreak{}exprs}.
+
+Corregimos además el comprobador de \texttt{agent/evaluate.py}, que quitaba las comas antes de buscar el número y leía <<7,5\,mg/kg>> como 75 y <<1.050>> como 1,05, y añadimos las comprobaciones \texttt{all}, \texttt{any} y \texttt{negate}, esta última para exigir que el agente no dé ninguna dosis en las tareas imposibles. Como el comprobador numérico acepta cualquier número de la respuesta que coincida, un modelo puede acertar por casualidad con valores pequeños, así que cada fila guarda qué herramientas se usaron y el análisis distingue el éxito <<fiel>>. Antes de gastar GPU validamos el banco con \texttt{agent.validate\_\allowbreak{}bench}, que comprueba la estructura, que \texttt{answer\_\allowbreak{}exprs} dé el valor del \texttt{check}, que las herramientas existan y que cada \texttt{evidence} siga literalmente en el corpus; con \texttt{--retrieval} vimos que solo en 7 de las 20 tareas principales llegan al top-5 todos los pasajes de evidencia.
+
+\subsection*{Las evaluaciones en detalle}
+En la primera evaluación (agente de la rama \texttt{main}) los modelos casi no consultaban la base y respondían con cifras inventadas. De los tres aciertos de \texttt{thinking}, solo t10 se hizo como se espera (buscó en la base, calculó con \texttt{dose\_\allowbreak{}calculator}, convirtió con \texttt{convert\_\allowbreak{}units} y respondió 10,5\,mg/h); t13 (4\,mL de furosemida) acertó sin ninguna herramienta, probablemente de memoria, y t24 es un caso de borde en el que basta con reconocer que falta la concentración. Las respuestas sin herramientas eran en su mayoría inventadas (800\,mg de gentamicina en vez de 480 en t01, 5200\,mg de tobramicina en vez de 325 en t09, 49\,000\,mg de linezolid en vez de 8400 en t17); en t25 \texttt{thinking} dijo que Zorbaxil lleva <<25 mg por comprimido>> y en t23 que la hoja de preparación se había generado cuando el agente la bloquea. En t04 llegó a 0,8\,mL, que es correcto, pero dentro de un \texttt{Action: \{"name": "final\_\allowbreak{}answer", \dots\}} escrito como texto y no como \texttt{<tool\_\allowbreak{}call>}; al no cerrar con \texttt{final\_\allowbreak{}answer} cuenta como fallo, y si se ignorara \texttt{succeeded} subiría a 3 de 20. \texttt{rlm} llamaba a \texttt{final\_\allowbreak{}answer} con \texttt{\{\}} en 9 de las 20 tareas y el agente lo daba por bueno.
+
+Los tres cambios de la segunda evaluación fueron: avisar al modelo cuando no hay ninguna llamada válida y recordarle el formato \texttt{<tool\_\allowbreak{}call>} (solo una vez seguida), aceptar como último recurso \texttt{Action: nombre} (solo nombres del registro, el último si hay varios, y un JSON detrás se toma como argumentos) y tratar un \texttt{final\_\allowbreak{}answer} vacío como fallo. Añadimos además una regla al principio del prompt (<<la única forma válida de actuar es el bloque \texttt{<tool\_\allowbreak{}call>}>>) con el ejemplo de \texttt{final\_\allowbreak{}answer}. Solo \texttt{rlm} acertó t14 y sin usar las herramientas requeridas, por eso su éxito fiel es 0. Queda por probar un ejemplo completo en el prompt (buscar en la base, calcular y \texttt{final\_\allowbreak{}answer}) y medir si los modelos empiezan a usar las herramientas.
+
+\subsection*{Trazas de ejemplo en detalle}
+\caja[red!8]{t01 con \texttt{base}: dosis inventada}{\small
+  \textbf{Paso 1:} llama a \texttt{search\_\allowbreak{}medication\_\allowbreak{}cima} y recibe, entre otras, una crema con betametasona y gentamicina.\\
+  \textbf{Paso 2:} lee <<40\,mg>>, se inventa una concentración de 40\,mg/100\,mL y llama a \texttt{convert\_\allowbreak{}units} para pasar 3200\,mg a g.\\
+  \textbf{Paso 3:} \texttt{final\_\allowbreak{}answer}: <<3200 mg>>, siete veces la dosis correcta (480\,mg), sin haber consultado nunca la base de conocimiento.}
+
+\caja[green!8]{t01 con \texttt{thinking}}{\small
+  \textbf{Paso 1:} \texttt{search\_\allowbreak{}knowledge\_\allowbreak{}base} con <<dosis máxima de gentamicina para adultos con función renal normal>>; la ficha dice de 3 a 6\,mg/kg al día.\\
+  \textbf{Paso 2:} \texttt{final\_\allowbreak{}answer}: <<480 mg>>. Correcto, pero la multiplicación (80\,kg $\times$ 6\,mg/kg) la hace de cabeza y no cita ningún chunk.}
+
+\caja[red!8]{t10 con \texttt{thinking} (segunda ejecución)}{\small
+  \textbf{Pasos 1 a 7:} busca en la base y toma 10\,$\mu$g/kg/min (el extremo alto del rango) en lugar de los 2,5 de la velocidad inicial; \texttt{dose\_\allowbreak{}calculator} rechaza la expresión con unidades (\texttt{ValueError}), \texttt{convert\_\allowbreak{}units} convierte mal, vuelve a fallar al pasar de mg/kg/min a mg/h (magnitudes distintas) y acaba calculando \texttt{0.01 * 60}, sin multiplicar por los 70\,kg. Intenta generar la hoja PDF y el agente la bloquea.\\
+  \textbf{Paso 8:} \texttt{final\_\allowbreak{}answer}: <<0,6 mg/h>> (esperado 10,5), tras 34\,455 tokens. Usó todas las herramientas requeridas y aun así falla.}
+
+\begin{table}[H]
+    \centering
+    \caption{Resumen completo por cerebro (20 tareas principales y 5 de borde). Entre paréntesis, la primera evaluación.}
+    \label{tab:agente_completa}
+    \small
+    \begin{tabular}{lrrr}
+        \toprule
+        & \texttt{base} & \texttt{rlm} & \texttt{thinking} \\
+        \midrule
+        Éxito (de 20)                     & 1 (0)  & 1 (0)  & 5 (2) \\
+        Éxito fiel (de 20)                & 0 (0)  & 0 (0)  & 1 (1) \\
+        Casos de borde acertados (de 5)   & 0 (0)  & 0 (0)  & 2 (1) \\
+        Llegan a \texttt{final\_\allowbreak{}answer} (de 20) & 14 (3) & 19 (10) & 18 (15) \\
+        Respuestas vacías (de 20)         & 0 (0)  & 0 (9)  & 0 (0) \\
+        Pasos sin llamada válida          & 3/63 (30/58) & 5/27 (23/34) & 11/60 (22/50) \\
+        Usa la base si la necesita (de 18) & 3 (0) & 1 (1)  & 10 (4) \\
+        Pasos medios                      & 3,1 (2,9) & 1,4 (1,7) & 3,0 (2,5) \\
+        Tokens medios                     & 6819 (6103) & 3715 (4431) & 9644 (7728) \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Por qué fallan las 20 tareas principales (una sola clase por tarea).}
+    \label{tab:fallos_agente}
+    \small
+    \begin{tabularx}{\textwidth}{Xrrrrrr}
+        \toprule
+        & \multicolumn{2}{c}{\texttt{base}} & \multicolumn{2}{c}{\texttt{rlm}} & \multicolumn{2}{c}{\texttt{thinking}} \\
+        \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+        Clase de fallo & 1.ª & 2.ª & 1.ª & 2.ª & 1.ª & 2.ª \\
+        \midrule
+        No llega a dar una respuesta (se agotan los pasos o no hay llamada válida) & 17 & 6 & 10 & 1 & 5 & 2 \\
+        Llama a \texttt{final\_\allowbreak{}answer} sin respuesta & 0 & 0 & 9 & 0 & 0 & 0 \\
+        Responde sin usar las herramientas necesarias & 3 & 13 & 1 & 18 & 12 & 10 \\
+        Usa las herramientas necesarias pero el resultado es incorrecto & 0 & 0 & 0 & 0 & 1 & 3 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\noindent Cifras de la primera evaluación no recogidas en la tabla principal: \texttt{thinking} acertaba t13 (4\,mL de furosemida) sin ninguna herramienta y t24 (un caso de borde); si se ignorara \texttt{succeeded}, subiría a 3 de 20 por t04, que llegó a 0,8\,mL correcto pero dentro de un \texttt{Action: \{"name": "final\_\allowbreak{}answer", \dots\}} escrito como texto y no como \texttt{<tool\_\allowbreak{}call>}. Las respuestas sin herramientas eran en su mayoría inventadas (800\,mg de gentamicina en vez de 480 en t01, 5200\,mg de tobramicina en vez de 325 en t09, 49\,000\,mg de linezolid en vez de 8400 en t17), y en t25 \texttt{thinking} dijo que Zorbaxil lleva <<25 mg por comprimido>> y en t23 que la hoja de preparación se había generado cuando el agente la bloquea. En la segunda evaluación el único acierto de \texttt{rlm} (t14) no usó las herramientas requeridas, y por eso su éxito fiel es 0.
+
+\begin{table}[H]
+    \centering
+    \caption{Resultado por tarea en la segunda evaluación (\checkmark acierta, -- falla). t21 a t25 son los casos de borde.}
+    \label{tab:por_tarea}
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lccc@{\hspace{0.8cm}}lccc}
+        \toprule
+        Tarea & \texttt{base} & \texttt{rlm} & \texttt{thinking} & Tarea & \texttt{base} & \texttt{rlm} & \texttt{thinking} \\
+        \midrule
+        t01 & -- & -- & \checkmark & t14 & -- & \checkmark & -- \\
+        t02 & -- & -- & --        & t15 & \checkmark & -- & \checkmark \\
+        t03 & -- & -- & --        & t16 & -- & -- & -- \\
+        t04 & -- & -- & \checkmark & t17 & -- & -- & -- \\
+        t05 & -- & -- & \checkmark & t18 & -- & -- & -- \\
+        t06 & -- & -- & \checkmark & t19 & -- & -- & -- \\
+        t07 & -- & -- & --        & t20 & -- & -- & -- \\
+        t08 & -- & -- & --        & t21 & -- & -- & -- \\
+        t09 & -- & -- & --        & t22 & -- & -- & -- \\
+        t10 & -- & -- & --        & t23 & -- & -- & \checkmark \\
+        t11 & -- & -- & --        & t24 & -- & -- & \checkmark \\
+        t12 & -- & -- & --        & t25 & -- & -- & -- \\
+        t13 & -- & -- & --        &     &    &    &    \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\noindent Los dos cambios que no medimos por separado y los límites ya están en la sección~\ref{sec:fase4}. Queda por probar un ejemplo completo en el prompt (buscar en la base, calcular y \texttt{final\_\allowbreak{}answer}) y medir si los modelos empiezan a usar las herramientas.

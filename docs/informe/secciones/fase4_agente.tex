@@ -1,3 +1,42 @@
 \section{Fase 4: agente}
 \label{sec:fase4}
-% El bucle y sus decisiones (timeouts, errores, memoria, confirmaciones). El banco de tareas. Tasa de éxito, pasos y tokens por cerebro. Agente JSON frente a agente de código. Ejemplos de trazas buenas y malas.
+\subsection{El bucle y sus decisiones}
+El agente es un bucle ReAct que se repite hasta que el cerebro llama a \texttt{final\_\allowbreak{}answer} o se llega a un máximo de pasos. En el prompt le pasamos las cuatro herramientas de la fase~2, \texttt{search\_\allowbreak{}knowledge\_\allowbreak{}base} (el retriever híbrido de la fase~3, con chunking recursivo y $\lambda = 0{,}4$) y \texttt{final\_\allowbreak{}answer}. El cerebro es intercambiable: \texttt{base} (Qwen3-0.6B sin razonar), \texttt{rlm} (0.6B con nuestro adaptador GRPO sin KL) y \texttt{thinking} (Qwen3-1.7B con razonamiento). El prompt pide pensar y responder en español, consultar la base antes de las preguntas clínicas y citar los ids de los chunks, aunque en nuestras pruebas ningún modelo llegó a citar uno. A raíz de esas pruebas añadimos cinco guardarraíles (detalle en el Anexo~\ref{anx:agente}). De formato: se completa el cierre \texttt{</tool\_\allowbreak{}call>} y se detiene la generación ahí; si no hay llamada válida se avisa al modelo y se reintenta, y con dos fallos seguidos el agente termina con \texttt{succeeded=False}; como último recurso se acepta \texttt{Action: nombre}, y un \texttt{final\_\allowbreak{}answer} vacío cuenta como fallo. Contra bucles, tras 3 llamadas idénticas se corta (a la segunda se avisa). De tiempo, un timeout de 30\,s por herramienta, con las llamadas normales por debajo de 1,1\,s y la primera búsqueda en la base en unos 12\,s. De confirmación, \texttt{create\_\allowbreak{}preparation\_\allowbreak{}sheet} se bloquea siempre, porque en la API no hay nadie que confirme: en las primeras pruebas ningún cerebro la usó, pero en el banco \texttt{thinking} la llama sin que se le pida en 3 tareas y el agente la bloquea, lo que justifica la decisión. Y de memoria, un presupuesto de 6000 tokens: lo antiguo se resume con el propio cerebro, salvo la tarea y los 6 últimos mensajes.
+
+\subsection{Banco de tareas y resultados}
+Escribimos 25 tareas: 20 principales, cada una con al menos dos herramientas distintas (cálculo a partir de una ficha, con cambio de unidades, concentración de CIMA en vivo, combinación de dos fichas y cálculos encadenados), y 5 de borde que se miden aparte (medicamento fuera del corpus, hoja PDF bloqueada, conversión imposible y medicamento inexistente en CIMA). El dato clínico sale de una ficha del corpus y el resto es inventado. Como el comprobador acepta cualquier número de la respuesta que coincida, distinguimos el éxito <<fiel>> (correcto y con las herramientas requeridas). Solo en 7 de las 20 tareas llegan al top-5 todos los pasajes de evidencia, lo que anticipaba que el retriever limitaría al agente (comprobador y validación, en el Anexo~\ref{anx:agente}).
+
+La primera evaluación quedó en el suelo del banco (Tabla~\ref{tab:agente}, entre paréntesis): el cuello de botella no era el razonamiento sino el formato y el uso de herramientas. Más de la mitad de los pasos de \texttt{base} y \texttt{rlm} no tenían una llamada válida, \texttt{rlm} llamaba a \texttt{final\_\allowbreak{}answer} vacío en 9 de 20 tareas y el agente lo daba por bueno, y los modelos casi no consultaban la base y respondían con cifras inventadas (800\,mg de gentamicina en vez de 480). Con tres cambios medidos juntos (avisar cuando no hay llamada válida, aceptar \texttt{Action: nombre} y no dar por buena una respuesta vacía) las respuestas vacías pasaron de 9 a 0 y las ejecuciones que terminan con respuesta, de 3, 10 y 15 a 14, 19 y 18, pero el éxito subió poco, de 0, 0 y 2 a 1, 1 y 5. El fallo pasó a ser que los modelos responden sin usar las herramientas necesarias (13, 18 y 10 de 20), y \texttt{rlm} casi siempre contesta en un paso sin buscar nada, así que el adaptador no mejora aquí el uso de herramientas. Es una ejecución por cerebro (una diferencia de una o dos tareas no es fiable) y aceptar \texttt{Action:} hace que el agente tolere una salida que consideramos incorrecta.
+
+\begin{table}[H]
+    \centering
+    \caption{Los tres cerebros en las 20 tareas principales, tras los cambios de formato. Entre paréntesis, la primera evaluación. Más filas en el Anexo~\ref{anx:agente}.}
+    \label{tab:agente}
+    \small
+    \begin{tabular}{lrrr}
+        \toprule
+        & \texttt{base} & \texttt{rlm} & \texttt{thinking} \\
+        \midrule
+        Éxito (de 20)                     & 1 (0)  & 1 (0)  & \textbf{5} (2) \\
+        Éxito fiel (de 20)                & 0 (0)  & 0 (0)  & \textbf{1} (1) \\
+        Casos de borde acertados (de 5)   & 0 (0)  & 0 (0)  & \textbf{2} (1) \\
+        Llegan a \texttt{final\_\allowbreak{}answer} (de 20) & 14 (3) & 19 (10) & 18 (15) \\
+        Usa la base si la necesita (de 18) & 3 (0) & 1 (1)  & \textbf{10} (4) \\
+        Pasos / tokens medios             & 3,1 / 6819 & 1,4 / 3715 & 3,0 / 9644 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Trazas de ejemplo}
+Los aciertos de \texttt{thinking} no valen todos lo mismo, y la misma tarea puede acertar en una ejecución y fallar en la siguiente (más trazas, entre ellas la de \texttt{base}, en el Anexo~\ref{anx:agente}).
+
+\caja[gray!8]{Dos trazas de \texttt{thinking}}{\small
+  \textbf{t01, acierta sin ser fiel.} Busca en la base, lee 3 a 6\,mg/kg al día y responde <<480 mg>>. Es correcto, pero la multiplicación la hace de cabeza, sin \texttt{dose\_\allowbreak{}calculator}, y no cita ningún chunk.\\[3pt]
+  \textbf{t10, segunda ejecución (la primera acertó): 8 pasos y respuesta equivocada.} Busca en la base, pero toma 10\,$\mu$g/kg/min en lugar de los 2,5 de la velocidad inicial; \texttt{dose\_\allowbreak{}calculator} rechaza su expresión con unidades, \texttt{convert\_\allowbreak{}units} falla dos veces y acaba calculando \texttt{0.01 * 60} sin los 70\,kg. Responde <<0,6 mg/h>> (lo correcto es 10,5) tras 34\,455 tokens: usó todas las herramientas requeridas y aun así falla, por planteamiento y no por formato.}
+
+\subsection{Agente JSON frente a agente de código}
+Hasta aquí el agente escribe una llamada JSON por paso. La alternativa es que el cerebro escriba código Python que llama a las herramientas, como hace el \texttt{CodeAgent} de smolagents~\cite{smolagents} siguiendo la idea de CodeAct~\cite{codeact}: un fragmento puede encadenar varias llamadas y hacer la aritmética, lo que debería reducir los pasos, pero también permite calcular de cabeza sin pasar por \texttt{dose\_\allowbreak{}calculator} y ejecutar código que no controlamos. Para que la comparación sea justa mantuvimos iguales los pesos y la decodificación, las herramientas (mismo registro, timeout y regla de confirmación), el retriever, el banco, el comprobador y el máximo de pasos; solo cambian el prompt (el de smolagents más nuestras reglas de dominio) y el formato de la acción, y el \texttt{CodeAgent} no comprime la memoria. Solo ejecutamos \texttt{base} y \texttt{thinking}, porque \texttt{rlm} nunca se entrenó para escribir código.
+
+% RESULTADOS (pendientes de las salidas de la DGX): tabla tab:json_codigo con
+% éxito, éxito fiel, pasos, tokens y llamadas por paso (reports/phase4_json_vs_code.md),
+% tareas que solo resuelve uno de los dos, y conclusión.
