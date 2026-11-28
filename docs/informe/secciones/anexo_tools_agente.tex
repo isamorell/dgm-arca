@@ -208,3 +208,46 @@ Los tres cambios de la segunda evaluación fueron: avisar al modelo cuando no ha
 \end{table}
 
 \noindent Los dos cambios que no medimos por separado y los límites ya están en la sección~\ref{sec:fase4}. Queda por probar un ejemplo completo en el prompt (buscar en la base, calcular y \texttt{final\_\allowbreak{}answer}) y medir si los modelos empiezan a usar las herramientas.
+
+\subsection*{Agente JSON frente a agente de código: detalle}
+Una ejecución por tarea y cerebro, sin repeticiones, con \texttt{agent/code\_\allowbreak{}agent.py} (smolagents 1.26.0) y \texttt{agent/compare\_\allowbreak{}agents.py}; resultados en \texttt{reports/phase4\_eval\_code\_agent.json} y \texttt{reports/phase4\_json\_vs\_code.md}. Se mantuvieron iguales los pesos y la decodificación (mediante un modelo propio que usa \texttt{core.models.get\_llm}), las herramientas del registro (envueltas con el mismo timeout y la misma regla de confirmación), el retriever, el banco de 25 tareas, el comprobador y el máximo de 10 pasos; cambian el prompt (el de smolagents más nuestras reglas de dominio) y el formato de la acción. No se ejecutó \texttt{rlm}, porque su adaptador nunca se entrenó para escribir código.
+
+\begin{table}[H]
+    \centering
+    \caption{Comparación completa en las 20 tareas principales (5 de borde aparte).}
+    \label{tab:json_codigo_completa}
+    \small
+    \begin{tabular}{lrrrr}
+        \toprule
+        & \multicolumn{2}{c}{\texttt{thinking}} & \multicolumn{2}{c}{\texttt{base}} \\
+        \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+        & JSON & código & JSON & código \\
+        \midrule
+        Éxito (de 20)                        & 5 & 2 & 1 & 2 \\
+        Éxito fiel (de 20)                   & 1 & 0 & 0 & 0 \\
+        Llegan a \texttt{final\_\allowbreak{}answer} (de 20) & 18 & 17 & 14 & 11 \\
+        Casos de borde acertados (de 5)      & 2 & 0 & 0 & 0 \\
+        Pasos sin llamada válida             & 11/60 & 15/67 & 3/63 & 0/110 \\
+        Respuestas vacías (de 20)            & 0 & 0 & 0 & 0 \\
+        Usa la base si la necesita (de 18)   & 10 & 7 & 3 & 10 \\
+        Pasos medios                         & 3,0 & 3,4 & 3,1 & 5,5 \\
+        Tokens medios                        & 9644 & 14\,732 & 6819 & 35\,914 \\
+        Llamadas a herramientas por tarea    & 1,6 & 0,7 & 2,3 & 7,0 \\
+        Llamadas por paso                    & 0,52 & 0,21 & 0,73 & 1,27 \\
+        Pasos con más de una llamada         & 0/60 & 1/67 & 0/63 & 41/110 \\
+        \midrule
+        No llega a dar una respuesta         & 2 & 3 & 6 & 9 \\
+        Responde sin las herramientas necesarias & 10 & 14 & 13 & 9 \\
+        Usa las herramientas y el resultado es incorrecto & 3 & 1 & 0 & 0 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Las tareas que solo resuelve uno de los dos son t01, t06 y t15 para el agente JSON con \texttt{thinking} (ninguna para el de código) y t11 para el agente de código con \texttt{base}. Los dos aciertos del código con \texttt{thinking} (t04 y t05) los resuelve también el agente JSON.
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textbf{\texttt{thinking} con código.} 15 de 67 pasos no traen un bloque de código \texttt{\textasciigrave\textasciigrave\textasciigrave python}: el modelo escribe la respuesta, a veces con \texttt{Final Answer: ...}, en texto, smolagents la rechaza como código inválido y se lo repite. En t06 y t13 acaba repitiendo la misma salida hasta agotar los 10 pasos, y en t20 repite 10 veces el mismo fragmento. Hace 14 llamadas a herramientas en 20 tareas (9 a la base, 4 a CIMA y 1 a \texttt{dose\_\allowbreak{}calculator}) y solo 1 paso con varias llamadas, así que no encadena. Suelen aparecer también errores de tipo (dividir un \texttt{float} entre un \texttt{str} al leer una concentración de CIMA) y de sintaxis.
+    \item \textbf{\texttt{base} con código.} Los dos aciertos no son fieles: t11 lo da bien con \texttt{volume = 70 / 100} sin llamar a ninguna herramienta, y t15 busca en la base y responde <<0.3 mL>> sin calcular. En 9 de las 20 tareas (t01, t02, t03, t04, t05, t13, t14, t17 y t20) agota los 10 pasos repitiendo el mismo fragmento: en t03, t05, t14 y t20 es \texttt{dose\_\allowbreak{}calculator} con unidades dentro de la expresión (\texttt{"100 mL"}, \texttt{"60 mg"}), que suman 41 de las 55 llamadas a esa herramienta; en t04 es \texttt{create\_\allowbreak{}preparation\_\allowbreak{}sheet}, bloqueada; en t02, \texttt{convert\_\allowbreak{}units} con argumentos posicionales; en t13, un error al indexar el texto que devuelve la base; y en t01 y t17 repite la misma búsqueda sin llegar a responder. En el caso de borde t24 repite \texttt{convert\_\allowbreak{}units} de mg a mL diez veces. Consulta más la base (75 llamadas en las 20 tareas, muchas repetidas).
+    \item \textbf{Guardarraíles que no tiene.} El \texttt{CodeAgent} no corta tras 3 llamadas idénticas, no acepta \texttt{Action:}, no comprime la memoria y solo devuelve al modelo el error de smolagents cuando no hay código. Nuestro envoltorio solo admite argumentos con nombre; en t02 \texttt{base} escribió \texttt{convert\_\allowbreak{}units(dose, "mg", "mg")} y recibió el mismo \texttt{TypeError} diez veces. No lo hemos corregido: afecta a una tarea.
+    \item \textbf{Por probar, sin hacer.} Aceptar argumentos posicionales en el envoltorio, darle al agente de código la misma detección de bucles y el mismo aviso de formato, y repetir con un modelo más grande.
+\end{itemize}

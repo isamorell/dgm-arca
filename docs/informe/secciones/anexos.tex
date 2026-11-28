@@ -207,6 +207,10 @@ export ARCA_RLM_ADAPTER=rlm/weights/final_rlm_lora_sin_kl
 export ARCA_RLM_ADAPTER_REPO=isamorell/dgm-arca-rlm-lora-sin-kl
 uv run python -m agent.evaluate --bench agent/bench/tasks.jsonl --brains base rlm thinking
 uv run python -m agent.analyze_eval --markdown reports/phase4_analysis.md
+
+# Agente de código (smolagents CodeAgent) y comparación con el agente JSON
+uv run python -m agent.code_agent --brains thinking base
+uv run python -m agent.compare_agents --markdown reports/phase4_json_vs_code.md
 \end{lstlisting}
 
 \section{EXPERIMENTS.md}
