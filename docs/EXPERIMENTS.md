@@ -2427,3 +2427,81 @@ incorrecta. Falta probar un ejemplo completo en el prompt (buscar en la base de 
 `final_answer`) y medir si los modelos empiezan a usar las herramientas.
 
 ---
+
+### 2026-11-28 · Fase 4 · Agente JSON frente a agente de código (CodeAgent de smolagents)
+
+**Qué queríamos saber.** Si un agente que actúa escribiendo código Python (el `CodeAgent` de smolagents,
+que pide el enunciado) resuelve más tareas del banco, y con menos pasos, que nuestro agente JSON usando
+los mismos pesos. La hipótesis, escrita antes de ejecutar y tomada de CodeAct, era que un solo fragmento
+puede encadenar varias llamadas y hacer la aritmética, así que debería necesitar menos pasos y fallar
+menos. También veíamos un riesgo: que el modelo haga la cuenta dentro del código sin llamar a
+`dose_calculator`, lo que bajaría el éxito fiel.
+
+**Qué hicimos.** `agent/code_agent.py` (rama `feat_code_agent`) ejecuta el `CodeAgent` de smolagents 1.26.0
+con un modelo propio (`RepoModel`) que usa `core.models.get_llm`, de modo que los pesos y la decodificación
+son exactamente los del agente JSON. Se mantienen iguales las herramientas (el mismo registro envuelto con
+`wrap_tool`, el mismo timeout y la misma regla de herramientas que piden confirmación), el retriever de
+`search_knowledge_base`, el banco de 25 tareas, el comprobador y `max_steps` (10). Solo cambian el prompt (el
+de smolagents más las reglas de dominio de nuestro prompt, en `CODE_AGENT_INSTRUCTIONS`) y el formato de la
+acción (un bloque de código en lugar de una llamada JSON). Ejecutamos `base` y `thinking`; `rlm` no, porque
+el adaptador nunca se entrenó para escribir código. Una ejecución por tarea y cerebro. `agent/compare_agents.py`
+junta el informe del agente JSON y el del agente de código. Con un modelo simulado, 14 tests comprueban que
+el bucle de smolagents, las herramientas y el envoltorio funcionan.
+
+```bash
+uv run python -m agent.code_agent --brains thinking base
+uv run python -m agent.compare_agents --markdown reports/phase4_json_vs_code.md
+```
+
+**Qué pasó.** Resultados completos en `reports/phase4_eval_code_agent.json` y `reports/phase4_json_vs_code.md`.
+
+| | thinking (JSON) | thinking (código) | base (JSON) | base (código) |
+|---|---|---|---|---|
+| Éxito, 20 tareas principales | 5/20 | 2/20 | 1/20 | 2/20 |
+| Éxito fiel | 1/20 | 0/20 | 0/20 | 0/20 |
+| Casos de borde acertados | 2/5 | 0/5 | 0/5 | 0/5 |
+| Llegan a `final_answer` | 18/20 | 17/20 | 14/20 | 11/20 |
+| Pasos sin llamada válida | 11/60 | 15/67 | 3/63 | 0/110 |
+| Usa la base de conocimiento (si la necesita) | 10/18 | 7/18 | 3/18 | 10/18 |
+| Llamadas a herramientas por tarea | 1,6 | 0,7 | 2,3 | 7,0 |
+| Pasos con más de una llamada | 0/60 | 1/67 | 0/63 | 41/110 |
+| Pasos medios · tokens medios | 3,0 · 9644 | 3,4 · 14732 | 3,1 · 6819 | 5,5 · 35914 |
+
+- **`thinking` empeora.** Pasa de 5 a 2 aciertos (t04 y t05, que el agente JSON también resuelve) y de 2 a 0
+  casos de borde. Solo resuelve el agente JSON t01, t06 y t15; ninguna tarea la resuelve solo el de código.
+  Hace 14 llamadas a herramientas en 20 tareas (9 a la base, 4 a CIMA y 1 a `dose_calculator`) y solo 1 de
+  67 pasos tiene más de una llamada: no encadena. El 22 % de los pasos (15 de 67) no trae un bloque
+  ```` ```python ````: el modelo escribe la respuesta o `Final Answer: ...` en texto, smolagents lo rechaza como
+  código inválido y se lo repite, y en t06 y t13 acaba repitiendo la misma salida hasta agotar los 10 pasos.
+- **`base` sube un acierto, pero ninguno es fiel.** t11 lo da bien con `volume = 70 / 100` sin llamar a
+  ninguna herramienta, y t15 busca en la base y responde "0.3 mL" sin calcular. Lo llamativo es el coste:
+  5,5 pasos y 35 914 tokens de media frente a 3,1 y 6819. En 9 de las 20 tareas (t01, t02, t03, t04, t05, t13,
+  t14, t17 y t20) agota los 10 pasos repitiendo el mismo fragmento. En 7 el fragmento da error cada vez:
+  `dose_calculator` con unidades dentro de la expresión (`"100 mL"`, `"60 mg"`) en t03, t05, t14 y t20, que
+  suman 41 de las 55 llamadas a esa herramienta; la hoja PDF, bloqueada, en t04; `convert_units` con
+  argumentos posicionales en t02; y un error al indexar el texto de la base en t13. En t01 y t17 repite 10
+  veces la misma búsqueda en la base, que funciona, sin llegar a responder. Por eso salen 7,0 llamadas por
+  tarea y 41 pasos con varias llamadas: son llamadas repetidas, no encadenadas. También por eso consulta más
+  la base que con JSON (10 de 18 tareas frente a 3, con 75 llamadas, muchas de ellas repetidas).
+- **El `CodeAgent` no tiene nuestros guardarraíles.** No corta tras 3 llamadas idénticas, no acepta `Action:`
+  y no comprime la memoria; solo le devuelve al modelo el error de smolagents cuando no hay código. Parte de la
+  diferencia en pasos y tokens viene de ahí y no del formato de acción, y esta prueba no lo separa.
+- **Una limitación de nuestro envoltorio.** Las herramientas envueltas solo aceptan argumentos con nombre. En
+  t02 `base` escribió `convert_units(dose, "mg", "mg")` con argumentos posicionales y recibió el mismo
+  `TypeError` los 10 pasos. Afecta a una tarea y no lo hemos corregido.
+
+**Qué concluimos.** En nuestras condiciones el agente de código no supera al agente JSON: con `thinking`
+resuelve menos y con `base` resuelve una tarea más pero sin usar las herramientas requeridas, y en los dos
+casos gasta más pasos y tokens. La ventaja que esperábamos, encadenar varias llamadas en un paso, casi no
+aparece (1 paso de 67 con `thinking`), porque el cuello de botella no es el número de pasos sino que los
+modelos pequeños no plantean bien las llamadas ni siguen el formato. El éxito fiel de los dos agentes de
+código es 0, lo que confirma el riesgo de hacer la cuenta dentro del código sin pasar por la calculadora.
+Hipótesis, sin comprobar: el prompt largo y en inglés de smolagents pesa más en un 0.6B y un 1.7B que
+el nuestro, y los guardarraíles que le faltan explican parte del gasto de `base`. Límites: una sola ejecución
+por cerebro y 20 tareas, así que diferencias de una a tres tareas están dentro del ruido (`thinking` ya varió
+entre ejecuciones); la comparación cambia a la vez el prompt, el formato de acción y los guardarraíles; y el
+envoltorio solo acepta argumentos con nombre. Por probar, sin hacer: aceptar argumentos posicionales en el
+envoltorio, darle al agente de código la misma detección de bucles y el mismo aviso de formato, y repetir con
+un modelo más grande.
+
+---
