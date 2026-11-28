@@ -1,11 +1,11 @@
 """Data indexing, step 1: collect the documents of your knowledge base.
 
-Drop your files in ``rag/corpus/`` (PDF, Markdown, plain text, HTML) and this module
-turns them into ``Document`` objects with a stable id and a ``source`` you can cite.
+Drop your files in rag/corpus/ (PDF, Markdown, plain text, HTML) and this module
+turns them into Document objects with a stable id and a source you can cite.
 Keep the corpus out of git if it is big or not yours to redistribute; leave a script or
-a link in ``rag/corpus/README.md`` so the index can be rebuilt.
+a link in rag/corpus/README.md so the index can be rebuilt.
 
-Run ``uv run python -m rag.ingest`` to see what gets loaded and how long each document is.
+Run uv run python -m rag.ingest to see what gets loaded and how long each document is.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ def read_document(path: Path) -> str:
 
 
 def load_corpus(corpus_dir: Path = CORPUS_DIR) -> list[Document]:
-    """Every supported file under ``corpus_dir``, recursively, as a ``Document``."""
+    """Every supported file under corpus_dir, recursively, as a Document."""
     documents = []
     for path in sorted(corpus_dir.rglob("*")):
         if not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES | {

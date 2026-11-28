@@ -60,7 +60,7 @@ def library_versions() -> Table:
 
 
 def benchmark(device: str, size: int = 4096, repeats: int = 10) -> float:
-    """Multiply two size x size matrices ``repeats`` times and return TFLOP/s."""
+    """Multiply two size x size matrices repeats times and return TFLOP/s."""
     import torch
 
     dtype = torch.bfloat16 if device == "cuda" else torch.float32

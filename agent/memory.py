@@ -1,8 +1,8 @@
 """Conversation memory with a token budget.
 
 The context window is the agent's working memory, and we saw in class that stuffing it
-does not work: things in the middle get lost. ``ConversationMemory`` keeps the message
-list, counts tokens, and when the budget is exceeded it asks you (``summarize``) to
+does not work: things in the middle get lost. ConversationMemory keeps the message
+list, counts tokens, and when the budget is exceeded it asks you (summarize) to
 compress the oldest turns into a summary that stays at the top of the conversation.
 """
 
@@ -41,7 +41,7 @@ class ConversationMemory:
         return [{"role": "system", "content": system}, *self.messages]
 
     def _shorten(self, message: dict) -> dict:
-        """A copy of ``message`` that is safe to summarise: long tool results are cut."""
+        """A copy of message that is safe to summarise: long tool results are cut."""
         content = message["content"]
         if message["role"] == "tool" and len(content) > self.obs_chars:
             return {**message, "content": content[: self.obs_chars] + " [...]"}
@@ -52,19 +52,19 @@ class ConversationMemory:
 
         The policy (what is summarised, when, and what is always kept):
 
-        * **When:** only if ``over_budget()``, and only if there is something older than the
-          ``keep_last`` most recent messages.
-        * **Always kept:** the last ``keep_last`` messages and, if ``pin_first`` is set, the first
+        * **When:** only if over_budget(), and only if there is something older than the
+          keep_last most recent messages.
+        * **Always kept:** the last keep_last messages and, if pin_first is set, the first
           message, which is the task: a summary must never be the only place where the question
-          lives. The agent turns ``pin_first`` on.
-        * **Cut point:** a cut never leaves a ``tool`` message at the start of what is kept,
+          lives. The agent turns pin_first on.
+        * **Cut point:** a cut never leaves a tool message at the start of what is kept,
           because a tool result without the assistant message that asked for it makes no sense.
           If the cut falls there, it moves back so the pair stays together.
         * **What the summarizer sees:** the old messages with every tool result cut to
-          ``obs_chars`` characters (retrieved passages are long and they are what fills the
+          obs_chars characters (retrieved passages are long and they are what fills the
           budget). The live messages are not touched.
         * **Result:** the new summary is appended to the existing one, which stays in the system
-          message (``render``).
+          message (render).
 
         Returns True if a compression happened.
         """

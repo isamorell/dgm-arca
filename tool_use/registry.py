@@ -9,7 +9,7 @@ function with type hints and a docstring::
         \"\"\"Current temperature in °C for a location such as 'Madrid, Spain'.\"\"\"
         ...
 
-``get_weather.definition`` is the JSON Schema the model sees; ``registry.call(...)``
+get_weather.definition is the JSON Schema the model sees; registry.call(...)
 validates the arguments the model produced (with Pydantic) and executes the function,
 timing it and capturing errors so that the loop can hand them back to the model as an
 observation instead of crashing.
@@ -48,7 +48,7 @@ class Tool:
         }
 
     def validate(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        """Raise ``pydantic.ValidationError`` when the model's arguments do not fit the schema."""
+        """Raise pydantic.ValidationError when the model's arguments do not fit the schema."""
         return self.args_model(**arguments).model_dump()
 
     def __call__(self, **arguments: Any) -> Any:
@@ -66,7 +66,7 @@ def _args_model_from_signature(fn: Callable[..., Any]) -> type[BaseModel]:
 
 
 def tool(fn: Callable[..., Any] | None = None, *, requires_confirmation: bool = False):
-    """Decorator that turns a typed, documented function into a ``Tool``."""
+    """Decorator that turns a typed, documented function into a Tool."""
 
     def wrap(func: Callable[..., Any]) -> Tool:
         if not func.__doc__:

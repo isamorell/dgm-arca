@@ -1,6 +1,6 @@
 """Phase 3 evaluation: Recall@k and MRR of each retriever on your gold set.
 
-The gold set is a JSONL file (``rag/gold/example_gold.jsonl`` shows the format) with a
+The gold set is a JSONL file (rag/gold/example_gold.jsonl shows the format) with a
 question and the id(s) of the chunk(s) that answer it. Fifty questions is the minimum;
 write them yourselves while reading the corpus, and note the ones where two chunks are
 equally valid: they will tell you a lot about your chunking.
@@ -85,19 +85,19 @@ _MD_HEADING = re.compile(r"^#{1,6}[ \t]+", flags=re.MULTILINE)
 def _norm(text: str) -> str:
     """Collapse whitespace and drop Markdown heading marks.
 
-    Chunks carry their heading without the ``##`` (see ``add_headers`` in ``rag.chunking``),
+    Chunks carry their heading without the ## (see add_headers in rag.chunking),
     so evidence copied from the raw file with its heading line must lose them to match.
     """
     return re.sub(r"\s+", " ", _MD_HEADING.sub("", text)).strip().lower()
 
 
 def resolve_gold(gold: list[dict], chunks) -> list[dict]:
-    """Recompute ``relevant_chunk_ids`` for a given chunking.
+    """Recompute relevant_chunk_ids for a given chunking.
 
     Chunk ids change with the chunking strategy, so a gold set annotated with the ids of one
-    strategy is useless for the other. If an item has an ``evidence`` field (a verbatim
+    strategy is useless for the other. If an item has an evidence field (a verbatim
     passage, or a list of them, copied from the corpus), the relevant chunks are the ones
-    whose text contains it. Items without ``evidence`` keep their ``relevant_chunk_ids``.
+    whose text contains it. Items without evidence keep their relevant_chunk_ids.
     """
     normalized = [(c.id, _norm(c.text)) for c in chunks]
     resolved = []
@@ -142,7 +142,7 @@ def over_all(metrics: dict[str, float], n_total: int, k: int) -> dict[str, float
 def count_cuts(sections, threshold: float) -> dict[str, int]:
     """Why each semantic chunk is closed: distance above the threshold or chunk too long.
 
-    Same rule as ``_group_spans`` in ``rag.chunking`` (without ``min_chunk_chars``). Every
+    Same rule as _group_spans in rag.chunking (without min_chunk_chars). Every
     section also starts a new chunk, so n_chunks = n_sections + semantic + size.
     """
     semantic = size = 0
@@ -214,8 +214,8 @@ def print_threshold_sweep(sweep: dict[str, dict], k: int) -> None:
         )
 
 
-# Instructions to compare for the query embeddings (passages never carry one). ``default`` is the
-# one of ``rag.embed``; ``none`` embeds the bare query; ``unrelated`` is a control that names a
+# Instructions to compare for the query embeddings (passages never carry one). default is the
+# one of rag.embed; none embeds the bare query; unrelated is a control that names a
 # task that has nothing to do with retrieval, to see how much the instruction matters at all.
 QUERY_INSTRUCTIONS = {
     "default": None,
@@ -237,7 +237,7 @@ QUERY_INSTRUCTIONS = {
 
 
 class _BareQueryEmbedder:
-    """Same passages as ``embedder`` but queries without the ``Instruct: ... Query:`` prompt."""
+    """Same passages as embedder but queries without the Instruct: ... Query: prompt."""
 
     def __init__(self, embedder):
         self.embedder = embedder
@@ -262,8 +262,8 @@ def instruction_sweep(
     """Dense and hybrid retrieval for every query instruction, over the same chunks.
 
     Passage vectors do not depend on the instruction, so one dense index is built (or loaded
-    from ``persist_dir``) and only ``query_instruction`` changes. Besides the metrics, each
-    entry lists the questions the dense retriever gets right/wrong relative to ``default``.
+    from persist_dir) and only query_instruction changes. Besides the metrics, each
+    entry lists the questions the dense retriever gets right/wrong relative to default.
     """
     from rag.retriever import BM25Retriever, DenseRetriever, HybridRetriever
 
@@ -340,7 +340,7 @@ def unresolved_questions(items: list[dict]) -> list[dict]:
 def category_report(retrievers: dict, items: list[dict], k: int, source_of: dict) -> dict:
     """Recall@k, MRR and failures of each retriever, per gold category.
 
-    ``items`` are all the gold questions with their ``number``; the metrics use only the
+    items are all the gold questions with their number; the metrics use only the
     resolved ones. Each failure lists the documents of the relevant chunks and of the top k.
     """
     report: dict = {}

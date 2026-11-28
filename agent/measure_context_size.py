@@ -2,14 +2,14 @@
 
     uv run python -m agent.measure_context_size      # writes reports/agent_context_size.json
 
-It uses the tokenizer of the base model (``ARCA_RLM_BASE_MODEL``) and measures:
+It uses the tokenizer of the base model (ARCA_RLM_BASE_MODEL) and measures:
 
-* the system prompt, with the agent's tools and ``max_steps=10``;
-* the result of ``search_knowledge_base`` for the first ``N_QUESTIONS`` questions of the gold
-  set, with ``top_k`` 3 and 5 (tokens and characters);
-* the result of one ``search_medication_cima`` call.
+* the system prompt, with the agent's tools and max_steps=10;
+* the result of search_knowledge_base for the first N_QUESTIONS questions of the gold
+  set, with top_k 3 and 5 (tokens and characters);
+* the result of one search_medication_cima call.
 
-It is what the memory policy (``agent/memory.py``, EXPERIMENTS.md) is based on: how soon the
+It is what the memory policy (agent/memory.py, EXPERIMENTS.md) is based on: how soon the
 token budget of the agent is used up.
 """
 

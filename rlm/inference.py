@@ -1,15 +1,15 @@
-"""Inference for the phase-1 reasoning model, and the object behind ``POST /reasoning``.
+"""Inference for the phase-1 reasoning model, and the object behind POST /reasoning.
 
-``ReasoningModel`` loads a base model plus (optionally) your LoRA adapter, generates
+ReasoningModel loads a base model plus (optionally) your LoRA adapter, generates
 with the R1-Zero system prompt and splits the output into thinking / answer. When the
 request carries the expected answer, it also runs the verifier and returns the verdict.
 
 Configuration comes from environment variables so that the same code runs on your
 laptop, on the DGX and inside Docker:
 
-* ``ARCA_RLM_BASE_MODEL``  base model id (default ``Qwen/Qwen3-0.6B``)
-* ``ARCA_RLM_ADAPTER``     path to your trained LoRA adapter (e.g. ``rlm/weights/final_rlm_lora``)
-* ``ARCA_RLM_VERIFIER``    ``medication`` (default) or ``exact_match``; register yours in ``VERIFIERS``
+* ARCA_RLM_BASE_MODEL  base model id (default Qwen/Qwen3-0.6B)
+* ARCA_RLM_ADAPTER     path to your trained LoRA adapter (e.g. rlm/weights/final_rlm_lora)
+* ARCA_RLM_VERIFIER    medication (default) or exact_match; register yours in VERIFIERS
 
 Try it from the command line::
 

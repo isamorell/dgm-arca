@@ -8,7 +8,7 @@ execute it". Qwen models emit::
     {"name": "get_weather", "arguments": {"location": "Paris, France"}}
     </tool_call>
 
-possibly several in a row (parallel calls) and possibly after a ``<think>`` block, which
+possibly several in a row (parallel calls) and possibly after a <think> block, which
 we keep: it is part of the trace we want to show. Malformed JSON is reported as an error
 entry instead of being dropped silently, so the loop can tell the model what went wrong.
 """

@@ -1,11 +1,11 @@
 """Does a generator cite? Same retrieval, different generator models.
 
-The generator is chosen with the same variables as ``/rag`` (``ARCA_RLM_BASE_MODEL`` and
-``ARCA_RLM_ADAPTER``), so run it once per model::
+The generator is chosen with the same variables as /rag (ARCA_RLM_BASE_MODEL and
+ARCA_RLM_ADAPTER), so run it once per model::
 
     ARCA_RLM_BASE_MODEL=Qwen/Qwen3-1.7B uv run python -m rag.compare_generators --tag qwen3-1.7b
 
-Each run writes ``reports/rag/generators/<tag>.json`` with every answer and prints the metrics.
+Each run writes reports/rag/generators/<tag>.json with every answer and prints the metrics.
 """
 
 from __future__ import annotations

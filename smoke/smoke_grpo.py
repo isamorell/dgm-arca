@@ -5,7 +5,7 @@ What it does, in order:
 1. Prints the environment (device, memory, library versions).
 2. Loads a small instruct model with a LoRA adapter.
 3. Loads a few hundred GSM8K problems with the R1-Zero system prompt from class.
-4. Trains with ``GRPOTrainer`` using two verifiable rewards: format and accuracy.
+4. Trains with GRPOTrainer using two verifiable rewards: format and accuracy.
 5. Prints, at every step, the mean reward of each kind, the completion length and GPU memory.
 6. Saves the adapter and shows the model's answer to three held-out problems
    *before* and *after* training, side by side.
@@ -20,7 +20,7 @@ Without a GPU, to check that the installation itself works (about a minute on CP
     uv run arca-smoke --dry-run
 
 This is a *template*, not the phase 1 deliverable. Read it, run it, and then go to
-``rlm/README.md`` to see what you have to build on top of it.
+rlm/README.md to see what you have to build on top of it.
 """
 
 from __future__ import annotations

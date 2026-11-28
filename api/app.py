@@ -7,7 +7,7 @@ One endpoint per phase, all on the same domain. Start it with::
 
 and open http://localhost:8000/docs for the interactive documentation.
 
-The grader calls these endpoints with the bodies defined in ``api/schemas.py``. A phase
+The grader calls these endpoints with the bodies defined in api/schemas.py. A phase
 that is not implemented yet answers 501 with a clear message, so the API is always up
 and you can hand it in incrementally.
 """
@@ -140,7 +140,7 @@ def agent(request: AgentRequest):
 
 
 def main() -> None:
-    """Entry point for ``uv run arca-api``."""
+    """Entry point for uv run arca-api."""
     uvicorn.run("api.app:app", host="0.0.0.0", port=int(env("ARCA_API_PORT", "8000")))
 
 

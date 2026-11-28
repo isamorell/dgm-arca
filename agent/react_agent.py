@@ -1,12 +1,12 @@
 """The ReAct agent: Thought -> Action -> Observation, in a loop, with every tool you built.
 
-This is where phases 1 to 3 meet. The brain is a model (``brain="base"``, your phase-1
-RLM with ``brain="rlm"``, or a thinking model with ``brain="thinking"``); the hands are the
-phase-2 registry plus ``search_knowledge_base`` from phase 3; the loop is yours to write.
+This is where phases 1 to 3 meet. The brain is a model (brain="base", your phase-1
+RLM with brain="rlm", or a thinking model with brain="thinking"); the hands are the
+phase-2 registry plus search_knowledge_base from phase 3; the loop is yours to write.
 
-``ReActAgent.run`` is what ``POST /agent`` calls. Until it is implemented the endpoint
-answers 501. Reuse what you already have: ``tool_use.parser.parse_tool_calls`` to read
-the model's output, ``ToolRegistry.call`` to execute, ``ConversationMemory`` to keep the
+ReActAgent.run is what POST /agent calls. Until it is implemented the endpoint
+answers 501. Reuse what you already have: tool_use.parser.parse_tool_calls to read
+the model's output, ToolRegistry.call to execute, ConversationMemory to keep the
 history within budget.
 """
 
@@ -44,9 +44,9 @@ ACTION_PATTERN = re.compile(r"Action:\s*`?(?P<name>[A-Za-z_]\w*)`?")
 _retriever = None
 
 def _action_line_fallback(raw: str, known_tools) -> ToolCall | None:
-    """Read ``Action: tool_name`` (optionally followed by a JSON object) written without a
-    ``<tool_call>`` block. Small models do this a lot (phase 4: ~half of the steps without a
-    valid call). Only names that exist in the registry count, and only text outside ``<think>``.
+    """Read Action: tool_name (optionally followed by a JSON object) written without a
+    <tool_call> block. Small models do this a lot (phase 4: ~half of the steps without a
+    valid call). Only names that exist in the registry count, and only text outside <think>.
     """
     visible = THINK_PATTERN.sub("", raw)
     visible = visible.rsplit("<think>", 1)[0] if "<think>" in visible else visible
@@ -119,8 +119,8 @@ BRAINS = {
 def _resolve_adapter() -> str:
     """Folder of the trained LoRA adapter (brain="rlm"), downloaded from the Hub if missing.
 
-    Same rule as ``rlm/inference.py``: ``ARCA_RLM_ADAPTER`` is the local folder and
-    ``ARCA_RLM_ADAPTER_REPO`` the Hub repo it is downloaded from when the folder does not exist.
+    Same rule as rlm/inference.py: ARCA_RLM_ADAPTER is the local folder and
+    ARCA_RLM_ADAPTER_REPO the Hub repo it is downloaded from when the folder does not exist.
     """
     adapter = BRAINS["rlm"]()
     if not adapter:
@@ -181,7 +181,7 @@ class ReActAgent:
     def generate(self, messages: list[dict], brain: str, thinking: bool | None = None) -> str:
         """One generation with the chosen brain.
 
-        ``thinking`` forces the chat template flag; by default only ``base`` does not think.
+        thinking forces the chat template flag; by default only base does not think.
         """
         import torch
 
@@ -210,8 +210,8 @@ class ReActAgent:
     def _call_tool(self, name: str, arguments: dict) -> ToolCallRecord:
         """Run one tool call with a time limit. Never raises: a failure comes back as a record.
 
-        Tools marked ``requires_confirmation`` are not run: nobody can confirm during a
-        ``POST /agent`` call, so the model is told and can choose another way.
+        Tools marked requires_confirmation are not run: nobody can confirm during a
+        POST /agent call, so the model is told and can choose another way.
         """
         spec = self.registry.tools.get(name)
         if spec is not None and spec.requires_confirmation:
@@ -240,10 +240,10 @@ class ReActAgent:
         return box[0]
 
     def summarize(self, messages: list[dict], brain: str) -> str:
-        """Summarise old messages with the brain itself, for ``ConversationMemory.compress``.
+        """Summarise old messages with the brain itself, for ConversationMemory.compress.
 
         Thinking is off: a summary does not need a reasoning block and it would eat tokens.
-        If the model returns nothing usable (for example a ``<think>`` cut by the token limit),
+        If the model returns nothing usable (for example a <think> cut by the token limit),
         we fall back to the start of the history rather than lose it all.
         """
         history = "\n".join(f"{m['role']}: {m['content']}" for m in messages)
@@ -258,7 +258,7 @@ class ReActAgent:
         return summary
 
     def _model_label(self, brain: str) -> str:
-        """Which model answered, written like ``/rag`` does: base model (+ adapter)."""
+        """Which model answered, written like /rag does: base model (+ adapter)."""
         if brain == "thinking":
             return BRAINS["thinking"]()
         if brain == "rlm":
@@ -266,7 +266,7 @@ class ReActAgent:
         return BRAINS["base"]()
 
     def run(self, task: str, max_steps: int = 10, brain: str = "rlm") -> AgentResponse:
-        """What ``POST /agent`` calls: runs the loop and fills in ``model`` and ``tokens_used``."""
+        """What POST /agent calls: runs the loop and fills in model and tokens_used."""
         self._tokens_used = 0
         response = self._run_loop(task, max_steps, brain)
         response.model = self._model_label(brain)

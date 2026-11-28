@@ -1,6 +1,6 @@
 """The ReAct loop with a scripted "model": no weights are loaded.
 
-``generate`` is replaced by a function that returns prepared outputs, and the tokenizer by one
+generate is replaced by a function that returns prepared outputs, and the tokenizer by one
 that counts words. That is enough to test the loop rules (repeated calls, tools that need
 confirmation, memory) deterministically.
 """
@@ -24,7 +24,7 @@ def tool_call(name, **arguments):
 
 
 def scripted_agent(outputs, summary="resumen de prueba"):
-    """An agent whose model says ``outputs`` one after another. Summary calls are counted."""
+    """An agent whose model says outputs one after another. Summary calls are counted."""
     agent = ReActAgent()
     agent._get_brain = lambda brain: (WordTokenizer(), None)
     agent.summary_calls = 0

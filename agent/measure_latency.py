@@ -1,17 +1,17 @@
-"""Measure how long each agent tool takes, to choose ``TOOL_TIMEOUT_S`` from data.
+"""Measure how long each agent tool takes, to choose TOOL_TIMEOUT_S from data.
 
-It calls ``registry.call`` directly, without the agent timeout, so slow calls are not cut.
+It calls registry.call directly, without the agent timeout, so slow calls are not cut.
 
     uv run python -m agent.measure_latency            # writes reports/agent_tool_latency.json
 
 What it measures (seconds, wall clock, as the agent sees it):
 
-* ``dose_calculator`` and ``convert_units``: local, many calls.
-* ``search_medication_cima``: a real call to the CIMA API (network), several active ingredients.
-* ``search_knowledge_base`` warm: the retriever is already built; one call per gold question.
-* ``search_knowledge_base`` cold: the FIRST call of a fresh process, which builds the retriever
+* dose_calculator and convert_units: local, many calls.
+* search_medication_cima: a real call to the CIMA API (network), several active ingredients.
+* search_knowledge_base warm: the retriever is already built; one call per gold question.
+* search_knowledge_base cold: the FIRST call of a fresh process, which builds the retriever
   (loads the embedding model and the saved dense index). Repeated in separate processes.
-* ``search_knowledge_base`` cold, no saved index: the same, but the dense index has to be
+* search_knowledge_base cold, no saved index: the same, but the dense index has to be
   computed from the corpus (first deployment). Uses a temporary folder, the real index is
   not touched.
 """
