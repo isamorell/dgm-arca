@@ -1,17 +1,17 @@
 """Verifiable problem generator for medication-administration calculations (nursing).
 
-Same pattern as ``generate_problems.py``: ``sample_params`` -> ``solve`` -> ``render``.
-``solve`` is the reference implementation *and* the verifier: the ground truth cannot be wrong.
-All arithmetic is done with ``fractions.Fraction`` so results are exact and rounding is
+Same pattern as generate_problems.py: sample_params -> solve -> render.
+solve is the reference implementation *and* the verifier: the ground truth cannot be wrong.
+All arithmetic is done with fractions.Fraction so results are exact and rounding is
 deterministic (half up).
 
 How a problem is built
 ----------------------
-1. ``_sample_family`` draws the numbers of the problem (weight, dose, volume, time...) and
-                      rejects draws whose answer is not plausible (see ``BOUNDS``). ``generate``
+1. _sample_family draws the numbers of the problem (weight, dose, volume, time...) and
+                      rejects draws whose answer is not plausible (see BOUNDS). generate
                       gives every family the same number of problems (balanced by quotas).
-2. ``solve``          computes the exact answer and records which branches were taken.
-3. ``render``         writes the statement in Spanish, choosing one of five styles.
+2. solve          computes the exact answer and records which branches were taken.
+3. render         writes the statement in Spanish, choosing one of five styles.
 
 Families (level = number of reasoning steps):
 
@@ -30,18 +30,18 @@ Run::
         --avoid rlm/data/train.jsonl
     uv run python -m rlm.generate_problems --n 100 --split ood   --out rlm/data/test_ood.jsonl
 
-OOD modes (``--ood-mode``):
+OOD modes (--ood-mode):
     family  train/test never contain continuous infusion (mcg/kg/min); ood contains only that.
     weight  train/test use weights >= 10 kg; ood uses 2-9.9 kg (neonatal/paediatric).
 
 Answers are stored with a dot as decimal separator, while statements use a comma or a dot at
-random (Spanish convention). Models may therefore answer "243,75". ``rlm.rewards.normalize_number``
+random (Spanish convention). Models may therefore answer "243,75". rlm.rewards.normalize_number
 must read a decimal comma correctly, otherwise "243,75" is parsed as 24375. Verify with
-``NumericVerifier(tolerance=row["tolerance"])``.
+NumericVerifier(tolerance=row["tolerance"]).
 
-Reproducibility: the same code and the same seed (``DEFAULT_SEED`` unless ``--seed`` is given)
-produce the same files, on any machine and independently of ``PYTHONHASHSEED``. A single random
-generator is shared by ``sample_params`` and ``render``, so editing a template changes the
+Reproducibility: the same code and the same seed (DEFAULT_SEED unless --seed is given)
+produce the same files, on any machine and independently of PYTHONHASHSEED. A single random
+generator is shared by sample_params and render, so editing a template changes the
 following problems even with the same seed.
 
 NOTE: the doses are arbitrary to exercise the arithmetic; they are NOT clinical guidance.
@@ -78,7 +78,7 @@ class ProblemGenerator(ABC):
 
     @abstractmethod
     def sample_params(self, rng: random.Random, split: str) -> dict[str, Any]:
-        """One problem's data. ``split`` lets you hold a region out for the OOD set."""
+        """One problem's data. split lets you hold a region out for the OOD set."""
 
     @abstractmethod
     def solve(self, params: dict[str, Any]) -> tuple[str, dict[str, str]]:
@@ -117,7 +117,7 @@ class ProblemGenerator(ABC):
 
 # ============================================================================= configuration
 # Seed used by default for every split. Each split derives its own stream from it
-# (``random.Random(f"{seed}-{split}")``), so train/test/ood differ but are always the same
+# (random.Random(f"{seed}-{split}")), so train/test/ood differ but are always the same
 # for a given seed. Change it only on purpose, and write the new value in EXPERIMENTS.md.
 DEFAULT_SEED = 0
 
@@ -207,16 +207,16 @@ QUESTIONS = {
 
 # ============================================================================= helpers
 def Q(x: Any) -> Fraction:
-    """Exact ``Fraction`` from a JSON number.
+    """Exact Fraction from a JSON number.
 
-    Going through ``str`` avoids float noise: ``Q(0.05)`` is exactly 1/20, whereas
-    ``Fraction(0.05)`` is the binary approximation of 0.05.
+    Going through str avoids float noise: Q(0.05) is exactly 1/20, whereas
+    Fraction(0.05) is the binary approximation of 0.05.
     """
     return Fraction(str(x))
 
 
 def round_half_up(x: Fraction, decimals: int) -> Fraction:
-    """Round to ``decimals`` places with half-up rounding (2.5 -> 3, unlike ``round``)."""
+    """Round to decimals places with half-up rounding (2.5 -> 3, unlike round)."""
     scale = 10**decimals
     return Fraction(math.floor(x * scale + Fraction(1, 2)), scale)
 
@@ -228,7 +228,7 @@ def fmt(x: Any, comma: bool) -> str:
 
 
 def render_time(minutes: int, style: str) -> str:
-    """Write a duration as ``"4 h"`` (style ``h``), ``"1 h 30 min"`` (``hmin``) or ``"240 min"``."""
+    """Write a duration as "4 h" (style h), "1 h 30 min" (hmin) or "240 min"."""
     if style == "h":
         return f"{minutes // 60} h"
     if style == "hmin":
@@ -237,7 +237,7 @@ def render_time(minutes: int, style: str) -> str:
 
 
 def rounding_sentence(decimals: int, rng: random.Random) -> str:
-    """Ask for the result rounded to ``decimals`` places, with a random wording."""
+    """Ask for the result rounded to decimals places, with a random wording."""
     variants = {
         0: ["Redondea al entero.", "Da el resultado como número entero.",
             "Expresa el resultado redondeado a un entero."],
@@ -273,8 +273,8 @@ class MedicationGenerator(ProblemGenerator):
         """Create the generator.
 
         Args:
-            ood_mode: how the out-of-distribution split differs from train/test (``family`` or
-                ``weight``, see the module docstring).
+            ood_mode: how the out-of-distribution split differs from train/test (family or
+                weight, see the module docstring).
             avoid: deduplication keys of problems that must not be generated again (used to keep
                 test disjoint from train).
         """
@@ -285,7 +285,7 @@ class MedicationGenerator(ProblemGenerator):
 
     # ------------------------------------------------------------------ 1. sampling parameters
     def _families(self, split: str) -> tuple[list[str], bool]:
-        """Families available in ``split`` and whether weights must be low (< 10 kg)."""
+        """Families available in split and whether weights must be low (< 10 kg)."""
         everything = list(ANSWER_UNIT)
         if self.ood_mode == "family":
             continuous = ["infusion", "infusion_inverse"]
@@ -299,7 +299,7 @@ class MedicationGenerator(ProblemGenerator):
 
     @staticmethod
     def _weight(rng: random.Random, low: bool) -> float:
-        """Patient weight in kg: neonatal when ``low``, else paediatric or adult (with .5 kg)."""
+        """Patient weight in kg: neonatal when low, else paediatric or adult (with .5 kg)."""
         if low:
             return round(rng.uniform(2, 9.9), 1)  # 2-9.9 kg
         # One third paediatric (10-19 kg), two thirds adult (20-110 kg).
@@ -322,7 +322,7 @@ class MedicationGenerator(ProblemGenerator):
     def _draw_family_params(
         self, rng: random.Random, family: str, low: bool
     ) -> dict[str, Any]:
-        """Draw the numeric data that defines a problem of ``family`` (one branch per family)."""
+        """Draw the numeric data that defines a problem of family (one branch per family)."""
         p: dict[str, Any] = {"family": family}
 
         if family in {"pump", "drops"}:
@@ -383,7 +383,7 @@ class MedicationGenerator(ProblemGenerator):
 
     @staticmethod
     def _draw_style_params(rng: random.Random, family: str, p: dict[str, Any]) -> None:
-        """Add the parameters that only affect the wording (they are in ``STYLE_KEYS``)."""
+        """Add the parameters that only affect the wording (they are in STYLE_KEYS)."""
         p["decimals"] = DECIMALS[family]                      # not random, kept with the rest
         p["decimal_comma"] = rng.random() < 0.6               # Spanish comma most of the time
         p["drug"] = rng.choice(DRUGS)                         # decorative name (or None)
@@ -399,7 +399,7 @@ class MedicationGenerator(ProblemGenerator):
         return p
 
     def _sample_family(self, rng: random.Random, split: str, family: str) -> dict[str, Any]:
-        """Draw parameters for ``family`` until the answer falls inside ``BOUNDS``."""
+        """Draw parameters for family until the answer falls inside BOUNDS."""
         _, low = self._families(split)
         lo, hi = BOUNDS[family]
         for _ in range(500):
@@ -409,9 +409,9 @@ class MedicationGenerator(ProblemGenerator):
         raise RuntimeError(f"could not draw a plausible {family} problem")
 
     def sample_params(self, rng: random.Random, split: str) -> dict[str, Any]:
-        """Draw one problem from a random family of ``split`` (kept for the base-class API).
+        """Draw one problem from a random family of split (kept for the base-class API).
 
-        ``generate`` does not use this: it asks for each family explicitly to balance them.
+        generate does not use this: it asks for each family explicitly to balance them.
         """
         families, _ = self._families(split)
         return self._sample_family(rng, split, rng.choice(families))
@@ -428,19 +428,19 @@ class MedicationGenerator(ProblemGenerator):
 
     @staticmethod
     def _quotas(n: int, families: list[str]) -> dict[str, int]:
-        """Split ``n`` problems as evenly as possible among ``families`` (remainder to the first)."""
+        """Split n problems as evenly as possible among families (remainder to the first)."""
         base, extra = divmod(n, len(families))
         return {f: base + (1 if i < extra else 0) for i, f in enumerate(families)}
 
     def generate(self, n: int, split: str, seed: int = DEFAULT_SEED) -> list[Problem]:
-        """Generate ``n`` unique problems for ``split``, balanced across families.
+        """Generate n unique problems for split, balanced across families.
 
         Every family gets the same number of problems (its *quota*). Drawing the family at
         random instead would leave small parameter spaces starved: duplicates are rejected, so
-        the families with more combinations end up over-represented. ``seen`` starts with
-        ``self.avoid`` so a split never repeats problems of another one, and the final shuffle
+        the families with more combinations end up over-represented. seen starts with
+        self.avoid so a split never repeats problems of another one, and the final shuffle
         avoids a file grouped by family. The random generator is seeded with
-        ``"{seed}-{split}"``, so every split has its own reproducible stream.
+        "{seed}-{split}", so every split has its own reproducible stream.
         """
         rng = random.Random(f"{seed}-{split}")
         families, _ = self._families(split)
@@ -471,7 +471,7 @@ class MedicationGenerator(ProblemGenerator):
     # ------------------------------------------------------------------ 3. reference solver
     @staticmethod
     def _value(p: dict[str, Any]) -> Fraction:
-        """Exact (unrounded) answer, in the unit given by ``ANSWER_UNIT[family]``."""
+        """Exact (unrounded) answer, in the unit given by ANSWER_UNIT[family]."""
         f = p["family"]
         if f == "pump":
             # mL/h = volume / time, with the time converted from minutes to hours.
@@ -507,7 +507,7 @@ class MedicationGenerator(ProblemGenerator):
         """Return the rounded answer as text (dot decimal) and the branches taken.
 
         The branches are strings so they can be counted for the coverage table in
-        ``EXPERIMENTS.md`` (``describe`` from the base class does exactly that).
+        EXPERIMENTS.md (describe from the base class does exactly that).
         """
         family = params["family"]
         value = self._value(params)
@@ -537,7 +537,7 @@ class MedicationGenerator(ProblemGenerator):
         c = params["decimal_comma"]
 
         def n(key: str) -> str:
-            """Parameter ``key`` formatted with the statement's decimal separator."""
+            """Parameter key formatted with the statement's decimal separator."""
             return fmt(params[key], c)
 
         f = params["family"]
@@ -652,15 +652,15 @@ class MedicationGenerator(ProblemGenerator):
         """Break a problem into facts that can be reordered and rephrased.
 
         Returns:
-            ``(facts, questions)``. Each fact is ``(sentence_variants, label)``: the variants
-            are full sentences (without final period) for the narrative style, and ``label``
-            is the short "Peso: 58 kg" form for the telegraphic/list/data styles. ``questions``
+            (facts, questions). Each fact is (sentence_variants, label): the variants
+            are full sentences (without final period) for the narrative style, and label
+            is the short "Peso: 58 kg" form for the telegraphic/list/data styles. questions
             are the alternative ways to ask for this family's answer.
         """
         c = p["decimal_comma"]
 
         def n(key: str) -> str:
-            """Parameter ``key`` formatted with the statement's decimal separator."""
+            """Parameter key formatted with the statement's decimal separator."""
             return fmt(p[key], c)
 
         f, drug = p["family"], p["drug"]
@@ -767,9 +767,9 @@ class MedicationGenerator(ProblemGenerator):
         ])
 
     def render(self, params: dict[str, Any], rng: random.Random) -> tuple[str, int]:
-        """Write the statement in one of five styles and return ``(text, template_id)``.
+        """Write the statement in one of five styles and return (text, template_id).
 
-        Style weights are 3:3:2:1:1. ``template_id`` < 100 is a cohesive template; 100 to 103
+        Style weights are 3:3:2:1:1. template_id < 100 is a cohesive template; 100 to 103
         are the compositional styles: 100 narrative, 101 telegraphic, 102 list, 103 data line.
         """
         style = rng.choices(["cohesive", "narrative", "telegraphic", "list", "datos"],
@@ -811,7 +811,7 @@ class MedicationGenerator(ProblemGenerator):
 
 # ============================================================================= command line
 def load_avoid_keys(generator: MedicationGenerator, paths: list[str]) -> None:
-    """Read the ``params_json`` of existing JSONL files and mark those problems as taken."""
+    """Read the params_json of existing JSONL files and mark those problems as taken."""
     for path in paths:
         for line in Path(path).read_text(encoding="utf-8").splitlines():
             generator.avoid.add(generator.key(json.loads(json.loads(line)["params_json"])))
@@ -820,8 +820,8 @@ def load_avoid_keys(generator: MedicationGenerator, paths: list[str]) -> None:
 def write_jsonl(problems: list[Problem], out: Path, split: str) -> None:
     """Write one JSON line per problem, with the extra fields the rewards and verifier use.
 
-    ``params`` and ``branches`` are stored as JSON *strings*: families have different keys and
-    ``datasets.load_dataset`` would otherwise struggle with the heterogeneous schema.
+    params and branches are stored as JSON *strings*: families have different keys and
+    datasets.load_dataset would otherwise struggle with the heterogeneous schema.
     """
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8") as handle:

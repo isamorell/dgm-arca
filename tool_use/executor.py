@@ -2,15 +2,15 @@
 
     1. Get the user message together with the system prompt that carries the tool definitions.
     2. The model generates: text, or one or more <tool_call> blocks.
-    3. The application executes the calls (``ToolRegistry.call``) and never trusts the
+    3. The application executes the calls (ToolRegistry.call) and never trusts the
        arguments blindly: they are validated first.
-    4. Each result goes back into the conversation as a message with role ``tool``.
+    4. Each result goes back into the conversation as a message with role tool.
     5. The model is prompted again; if it answers without calling tools, we are done.
 
-Steps 2-4 repeat until the model answers or ``max_turns`` is reached (multi-step tool use).
+Steps 2-4 repeat until the model answers or max_turns is reached (multi-step tool use).
 Several <tool_call> blocks in one generation are executed in the same turn (parallel calls).
 
-``run_tool_loop`` is what ``POST /tools`` calls.
+run_tool_loop is what POST /tools calls.
 """
 
 from __future__ import annotations
@@ -66,11 +66,11 @@ class ToolLoop:
         self.max_new_tokens = max_new_tokens
 
     def _ensure_env_adapter(self) -> None:
-        """Make sure the ``ARCA_RLM_ADAPTER`` folder exists, downloading it from the Hub if needed.
+        """Make sure the ARCA_RLM_ADAPTER folder exists, downloading it from the Hub if needed.
 
-        Done in ``load()`` and not in ``__init__`` so that building a ``ToolLoop`` (tests, scripts
-        that only use ``generate`` or the registry) does not need the adapter nor the network.
-        If ``ARCA_RLM_ADAPTER`` is not defined there is nothing to ensure.
+        Done in load() and not in __init__ so that building a ToolLoop (tests, scripts
+        that only use generate or the registry) does not need the adapter nor the network.
+        If ARCA_RLM_ADAPTER is not defined there is nothing to ensure.
         """
         adapter = os.environ.get("ARCA_RLM_ADAPTER")
         if not adapter or Path(adapter).exists():
@@ -89,9 +89,9 @@ class ToolLoop:
         """Load the tokenizer and the model (bf16 on GPU).
 
         Only the base model is loaded. The tool definitions go in the system prompt
-        (``build_system_prompt``), not through the chat template. The LoRA adapter of phase 1
-        is not applied here: ``ARCA_RLM_ADAPTER`` is only checked (and downloaded from the Hub
-        if it is missing). ``tool_use/evaluate.py --adapter`` applies it to evaluate it.
+        (build_system_prompt), not through the chat template. The LoRA adapter of phase 1
+        is not applied here: ARCA_RLM_ADAPTER is only checked (and downloaded from the Hub
+        if it is missing). tool_use/evaluate.py --adapter applies it to evaluate it.
         """
         if self._check_env_adapter:
             self._ensure_env_adapter()
@@ -126,10 +126,10 @@ class ToolLoop:
     def run(self, query: str, max_turns: int = 5) -> ToolsResponse:
         """Steps 2-5: generate, parse, execute and feed the results back until the model answers.
 
-        Stops when a generation has no valid ``<tool_call>`` or after ``max_turns`` rounds.
-        Parse errors (``call.error``), validation errors and tools that require confirmation
-        (when ``allow_side_effects`` is false) are not raised: they are recorded in
-        ``tool_calls`` and sent back to the model as ``tool`` messages, so it can correct itself.
+        Stops when a generation has no valid <tool_call> or after max_turns rounds.
+        Parse errors (call.error), validation errors and tools that require confirmation
+        (when allow_side_effects is false) are not raised: they are recorded in
+        tool_calls and sent back to the model as tool messages, so it can correct itself.
         """
         messages: list[dict] = [
             {"role": "system", "content": build_system_prompt(self.registry)},

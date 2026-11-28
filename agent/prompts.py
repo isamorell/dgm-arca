@@ -1,8 +1,8 @@
 """Prompts for the ReAct agent.
 
 The system prompt below is the (slightly expanded) ReAct prompt from the slides: repeat
-Thought -> Action -> Observation until you can answer, then call ``final_answer``. Tool
-definitions are injected by ``ReActAgent`` from the registry. Feel free to add one or two
+Thought -> Action -> Observation until you can answer, then call final_answer. Tool
+definitions are injected by ReActAgent from the registry. Feel free to add one or two
 few-shot examples from your domain if the model struggles to follow the loop; if you do,
 measure the difference with the task benchmark and write it down.
 """

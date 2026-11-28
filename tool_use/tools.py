@@ -1,13 +1,13 @@
 """The tools your model can call. One is given as a worked example; the rest are yours.
 
-``get_weather`` is the exact tool from the slides, using Open-Meteo (no API key). Study
+get_weather is the exact tool from the slides, using Open-Meteo (no API key). Study
 how the docstring becomes the description and the type hints become the schema, then
 write your own. Your domain needs at least three: one that queries the outside world
 (a real HTTP API), one that computes or executes, and one that acts with an observable
 effect. Ideas that have worked well: a currency or unit converter, a SQLite lookup, a
-sandboxed Python evaluator, a calendar-event writer (``.ics`` file), a webhook notifier.
+sandboxed Python evaluator, a calendar-event writer (.ics file), a webhook notifier.
 
-A tool that has side effects should be registered with ``requires_confirmation=True``;
+A tool that has side effects should be registered with requires_confirmation=True;
 in phase 4 you decide what the agent does with that flag.
 """
 

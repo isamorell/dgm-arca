@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 
 class PhaseStatus(BaseModel):
-    """What ``/health`` reports for each phase."""
+    """What /health reports for each phase."""
 
     status: Literal["ready", "pending", "error"]
     detail: str = ""

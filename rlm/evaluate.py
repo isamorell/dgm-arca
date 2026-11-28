@@ -5,8 +5,8 @@ Run::
     uv run python -m rlm.evaluate --data rlm/data/test.jsonl \
         --adapters base=none sft=rlm/weights/sft_lora grpo=rlm/weights/final_rlm_lora
 
-It writes ``reports/phase1_eval.json`` with per-example verdicts (so you can do the failure
-analysis) and ``reports/phase1_pass1.png`` with the bar chart. ``--history`` plots the
+It writes reports/phase1_eval.json with per-example verdicts (so you can do the failure
+analysis) and reports/phase1_pass1.png with the bar chart. --history plots the
 reward curves from the JSON history that the training scripts save.
 """
 
@@ -26,8 +26,8 @@ def evaluate_model(
 ) -> list[dict]:
     """Tu turno: greedy (or low-temperature) generation for every example, one verdict each.
 
-    Return one dict per example with ``question``, ``expected``, ``raw``, ``predicted``,
-    ``is_correct``, ``has_valid_format`` and ``n_tokens``. Reuse ``rlm.inference.ReasoningModel``
+    Return one dict per example with question, expected, raw, predicted,
+    is_correct, has_valid_format and n_tokens. Reuse rlm.inference.ReasoningModel
     instead of writing generation code again.
     """
     rlm = ReasoningModel(base_model=base_model, adapter_path=adapter)
@@ -35,7 +35,7 @@ def evaluate_model(
 
     rows: list[dict] = []
     for ex in dataset:
-        # The loaders store the question inside ``prompt`` (system + user messages)
+        # The loaders store the question inside prompt (system + user messages)
         question = ex["prompt"][-1]["content"]
         raw, n_tokens = rlm.generate(question, max_new_tokens, greedy=True)
 

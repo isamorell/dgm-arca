@@ -2,9 +2,9 @@
 
     uv run python -m agent.check_summary [brain ...]      # default: base thinking
 
-For each brain it summarises a short history (one ``search_knowledge_base`` call with its real
-result) the way ``ConversationMemory.compress`` does, and prints the summary and the time. Then
-it fills a memory with the same result three times and checks that ``compress`` fires, keeps the
+For each brain it summarises a short history (one search_knowledge_base call with its real
+result) the way ConversationMemory.compress does, and prints the summary and the time. Then
+it fills a memory with the same result three times and checks that compress fires, keeps the
 task and brings the token count down. Nothing is written to disk.
 """
 

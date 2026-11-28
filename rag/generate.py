@@ -1,12 +1,12 @@
 """Retrieval and generation: augment the prompt with the retrieved chunks and answer with citations.
 
-``answer_with_rag`` is what ``POST /rag`` calls. It must:
+answer_with_rag is what POST /rag calls. It must:
 
-1. retrieve ``top_k`` chunks with the requested retriever (dense, bm25 or hybrid);
-2. build the augmented prompt (``RAG_PROMPT_TEMPLATE`` below is the one from class, with
+1. retrieve top_k chunks with the requested retriever (dense, bm25 or hybrid);
+2. build the augmented prompt (RAG_PROMPT_TEMPLATE below is the one from class, with
    chunk ids so the model can cite them);
 3. generate the answer with your model;
-4. extract the citations and return everything in a ``RagResponse``.
+4. extract the citations and return everything in a RagResponse.
 
 A grader will check that every cited id exists among the returned chunks, and will read
 the answers to see whether they actually rest on the retrieved text.
@@ -57,9 +57,9 @@ def format_chunks(hits: list[Hit]) -> str:
 
 
 def final_answer(raw: str) -> str:
-    """The answer of an RLM completion: the ``<answer>`` block, or what follows ``</think>``.
+    """The answer of an RLM completion: the <answer> block, or what follows </think>.
 
-    If the completion ends inside an unclosed ``<think>`` (it hit ``max_new_tokens`` while
+    If the completion ends inside an unclosed <think> (it hit max_new_tokens while
     reasoning) there is no answer, and the reasoning must not be returned in its place: ids
     mentioned while thinking would otherwise count as citations.
     """
@@ -81,7 +81,7 @@ def check_citations(answer: str, valid_ids: set[str]) -> tuple[list[str], list[s
     """Split the ids in square brackets into (valid, invalid), in order of first appearance.
 
     Valid ids are the ones that exist among the retrieved chunks. An invalid one is a made-up
-    id (or any other bracketed text, like ``[1]``): the model cites something it was not given.
+    id (or any other bracketed text, like [1]): the model cites something it was not given.
     """
     valid: list[str] = []
     invalid: list[str] = []
@@ -116,13 +116,13 @@ def to_response(answer: str, hits: list[Hit], retriever: str, model: str = "") -
 
 
 class RagPipeline:
-    """Everything ``POST /rag`` needs, built once and reused."""
+    """Everything POST /rag needs, built once and reused."""
 
     def load(self) -> None:
         """Tu turno: ingest -> chunk -> build the three retrievers -> load the generator model.
 
-        Persist the dense index under ``rag/index/`` so this is fast after the first run.
-        The generator can be your phase-1 RLM or the base model; record which in ``model``.
+        Persist the dense index under rag/index/ so this is fast after the first run.
+        The generator can be your phase-1 RLM or the base model; record which in model.
         """
         from core.models import get_embedder, get_llm
 
@@ -162,8 +162,8 @@ class RagPipeline:
         """Helper: apply the chat template, decode greedily, drop any <think> block.
 
         With an adapter (our phase-1 RLM) the prompt goes inside the R1-Zero system prompt it
-        was trained with, the model thinks first and the answer is the ``<answer>`` block, as
-        in ``POST /reasoning``. The base model gets the prompt alone, without thinking.
+        was trained with, the model thinks first and the answer is the <answer> block, as
+        in POST /reasoning. The base model gets the prompt alone, without thinking.
         """
         import torch
 
@@ -191,7 +191,7 @@ class RagPipeline:
         return re.sub(r"<think>.*?</think>", "", answer, flags=re.DOTALL).strip()
 
     def answer(self, question: str, top_k: int = 5, retriever: str = "hybrid") -> RagResponse:
-        """Tu turno: retrieve -> ``build_prompt`` -> generate -> ``to_response``."""
+        """Tu turno: retrieve -> build_prompt -> generate -> to_response."""
         hits = self.retrieve(question, top_k, retriever)
         prompt = build_prompt(question, hits)
         answer = self._generate(prompt)

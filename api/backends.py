@@ -1,17 +1,17 @@
 """Glue between the API and the four phases.
 
-Each phase exposes one entry point that ``api/app.py`` calls. While a phase is not
-implemented, its entry point raises ``NotImplementedError`` and the API answers with
-HTTP 501 and a message telling the grader which phase is missing. ``/health`` reports
+Each phase exposes one entry point that api/app.py calls. While a phase is not
+implemented, its entry point raises NotImplementedError and the API answers with
+HTTP 501 and a message telling the grader which phase is missing. /health reports
 the same information.
 
 You do not need to touch this file unless you change the entry points' names. The
 places to implement are:
 
-* phase 1: ``rlm.inference.ReasoningModel``
-* phase 2: ``tool_use.executor.ToolLoop``
-* phase 3: ``rag.generate.RagPipeline``
-* phase 4: ``agent.react_agent.ReActAgent``
+* phase 1: rlm.inference.ReasoningModel
+* phase 2: tool_use.executor.ToolLoop
+* phase 3: rag.generate.RagPipeline
+* phase 4: agent.react_agent.ReActAgent
 """
 
 from __future__ import annotations

@@ -2,18 +2,18 @@
 
 Two things live here:
 
-1. ``R1_ZERO_SYSTEM_PROMPT``: the system prompt DeepSeek used for R1-Zero, verbatim
-   from the slides. It tells the model to think inside ``<think>`` and answer inside
-   ``<answer>``. We use it for every reasoning dataset so that the format reward and
+1. R1_ZERO_SYSTEM_PROMPT: the system prompt DeepSeek used for R1-Zero, verbatim
+   from the slides. It tells the model to think inside <think> and answer inside
+   <answer>. We use it for every reasoning dataset so that the format reward and
    the verifier always know where to look.
 
-2. Loaders that turn a raw dataset into the *conversational* format ``GRPOTrainer``
-   and ``SFTTrainer`` expect: a ``prompt`` column holding a list of chat messages and
-   an ``answer`` column holding the ground truth as a string.
+2. Loaders that turn a raw dataset into the *conversational* format GRPOTrainer
+   and SFTTrainer expect: a prompt column holding a list of chat messages and
+   an answer column holding the ground truth as a string.
 
-``load_gsm8k`` is the reference implementation (and what the smoke test uses).
-``load_domain_dataset`` is the shape yours should have: read your problems from a
-JSONL file with ``question`` and ``answer`` fields and return the same columns.
+load_gsm8k is the reference implementation (and what the smoke test uses).
+load_domain_dataset is the shape yours should have: read your problems from a
+JSONL file with question and answer fields and return the same columns.
 """
 
 from __future__ import annotations
@@ -40,15 +40,15 @@ def build_prompt(question: str, system_prompt: str = R1_ZERO_SYSTEM_PROMPT) -> l
 
 
 def gsm8k_final_answer(solution: str) -> str:
-    """GSM8K stores the reference solution as text ending in ``#### <number>``."""
+    """GSM8K stores the reference solution as text ending in #### <number>."""
     return solution.split("####")[-1].strip().replace(",", "")
 
 
 def load_gsm8k(split: str = "train", n_examples: int | None = None, seed: int = 0) -> Dataset:
     """Load GSM8K as (prompt, answer) pairs ready for TRL.
 
-    ``prompt`` is a list of chat messages; ``answer`` is the final number as a string.
-    Set ``n_examples`` to work with a random subset (the smoke test uses a few hundred).
+    prompt is a list of chat messages; answer is the final number as a string.
+    Set n_examples to work with a random subset (the smoke test uses a few hundred).
     """
     dataset = load_dataset("openai/gsm8k", "main", split=split)
     if n_examples is not None:

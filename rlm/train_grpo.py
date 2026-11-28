@@ -1,21 +1,21 @@
 """Phase 1, step 3: reinforcement learning with verifiable rewards using GRPO.
 
-Starting point: the SFT adapter from ``train_sft.py`` (or the base model, if you want to
+Starting point: the SFT adapter from train_sft.py (or the base model, if you want to
 reproduce the R1-Zero experiment and see what happens without cold start). Output: your
-final reasoning model, ``rlm/weights/final_rlm_lora``.
+final reasoning model, rlm/weights/final_rlm_lora.
 
 Run::
 
     uv run python -m rlm.train_grpo --data rlm/data/train.jsonl --init-adapter rlm/weights/sft_lora
 
-The smoke test (``smoke/smoke_grpo.py``) is the minimal version of this script on GSM8K.
+The smoke test (smoke/smoke_grpo.py) is the minimal version of this script on GSM8K.
 Here you add what makes it *yours*:
 
-1. Your domain dataset (``rlm/data.py::load_domain_dataset``) and your verifier.
-2. A third, domain-specific reward (``domain_reward`` below). Think about what a good
+1. Your domain dataset (rlm/data.py::load_domain_dataset) and your verifier.
+2. A third, domain-specific reward (domain_reward below). Think about what a good
    answer looks like for your user beyond being correct: language, units, length,
    citing a source, respecting a schema. Justify it in EXPERIMENTS.md and, if you use
-   ``reward_weights``, justify those too.
+   reward_weights, justify those too.
 3. The hyper-parameters. Group size, completion length, learning rate and KL
    coefficient all change what the model learns. Change one thing at a time and log it.
 """
@@ -38,7 +38,7 @@ def domain_reward(prompts: Sequence, completions: Sequence, answer_unit: Sequenc
     """Tu turno: a reward that captures what "good" means in your domain.
 
     Same signature as the other rewards: one float per completion, dataset columns arrive
-    in ``kwargs``. Keep it deterministic and cheap. Examples from class and beyond:
+    in kwargs. Keep it deterministic and cheap. Examples from class and beyond:
 
     * language consistency: fraction of words in the answer's language (DeepSeek-R1);
     * length shaping: penalise thinking that exceeds a budget, or reward concise answers;
